@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { badRequest, requireUser, unauthorized } from '#lib/server/api-guard.js';
 import { renderCitations, EngineMissingError, type RenderFormat } from '#lib/server/csl/engine.js';
-import { listStyles, readStyle } from '#lib/server/csl/styles.js';
+import { readStyle } from '#lib/server/csl/styles.js';
 import { toCslItem, type CslItem } from '#lib/server/csl/to-csl-json.js';
 import { resolveLibraryId } from '#lib/server/services/library.js';
 import { listReferences } from '#lib/server/services/references.js';
@@ -22,13 +22,12 @@ export const POST: RequestHandler = async (event) => {
 		style?: unknown;
 		format?: unknown;
 	};
-	const keys = Array.isArray(obj.keys) ? obj.keys : [];
-	if (keys.length === 0 || keys.length > 100) {
+	const rawKeys = Array.isArray(obj.keys) ? obj.keys : [];
+	if (rawKeys.length === 0 || rawKeys.length > 100) {
 		return badRequest('keys: array of 1-100 citation keys required');
 	}
-	if (!keys.every((key) => typeof key === 'string' && key.trim() !== '')) {
-		return badRequest('keys must be non-empty strings');
-	}
+	const keys = rawKeys.filter((key): key is string => typeof key === 'string' && key.trim() !== '');
+	if (keys.length !== rawKeys.length) return badRequest('keys must be non-empty strings');
 	const styleId = typeof obj.style === 'string' ? obj.style : 'apa';
 	const styleXml = readStyle(styleId);
 	if (styleXml === null) {

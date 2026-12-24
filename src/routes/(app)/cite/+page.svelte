@@ -1,21 +1,20 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
+	import { SvelteSet } from 'svelte/reactivity';
 	import * as api from '#lib/api.js';
 
 	let { data }: PageProps = $props();
 
 	let style = $state(data.styles[0]?.id ?? 'apa');
-	let selected = $state<Set<string>>(new Set());
+	let selected = new SvelteSet<string>();
 	let citations = $state<string[]>([]);
 	let bibliography = $state<string[]>([]);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
 	function toggle(id: string) {
-		const next = new Set(selected);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
-		selected = next;
+		if (selected.has(id)) selected.delete(id);
+		else selected.add(id);
 	}
 
 	async function render() {
@@ -95,7 +94,7 @@
 		<section class="space-y-1">
 			<h2 class="font-medium">Bibliography</h2>
 			{#each bibliography as entry (entry)}
-				<p data-testid="cite-entry" class="text-sm">{@html entry}</p>
+				<p data-testid="cite-entry" class="text-sm">{entry}</p>
 			{/each}
 		</section>
 	{/if}
