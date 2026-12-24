@@ -7,3 +7,9 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# drizzle-kit generated migrations/snapshots (machine-formatted)
+/drizzle/
+
+# local attachment store (dev filesystem storage)
+/data/

@@ -11,11 +11,12 @@
  *   arbitrary key/value").
  * - FTS: generated tsvector over title/abstract/citation_key/keywords + GIN.
  */
-import { sql, type AnyPgColumn, relations } from 'drizzle-orm';
+import { sql, relations } from 'drizzle-orm';
 import {
 	bigint,
 	bigserial,
 	customType,
+	type AnyPgColumn,
 	index,
 	integer,
 	jsonb,
@@ -60,7 +61,10 @@ export const reference = pgTable(
 		entryType: text('entry_type').notNull().default('misc'),
 		// BibTeX-derived fields
 		title: text('title'),
-		authors: jsonb('authors').$type<string[]>().default(sql`'[]'::jsonb`).notNull(),
+		authors: jsonb('authors')
+			.$type<string[]>()
+			.default(sql`'[]'::jsonb`)
+			.notNull(),
 		year: integer('year'),
 		date: text('date'),
 		journal: text('journal'),
@@ -78,7 +82,10 @@ export const reference = pgTable(
 		keywords: text('keywords'),
 		language: text('language'),
 		// Arbitrary key/value fields (unknown BibTeX fields, user-added data)
-		extra: jsonb('extra').$type<Record<string, string>>().default(sql`'{}'::jsonb`).notNull(),
+		extra: jsonb('extra')
+			.$type<Record<string, string>>()
+			.default(sql`'{}'::jsonb`)
+			.notNull(),
 		// Full-text search (generated column; see GIN index below)
 		searchVector: tsvector('search_vector').generatedAlwaysAs(
 			sql`to_tsvector('english', coalesce(title, ' ') || ' ' || coalesce(abstract, ' ') || ' ' || coalesce(citation_key, ' ') || ' ' || coalesce(keywords, ' '))`

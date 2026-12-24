@@ -12,7 +12,7 @@ import path from 'node:path';
 
 export interface AttachmentStorage {
 	put(key: string, data: Uint8Array): Promise<void>;
-	get(key: string): Promise<Uint8Array | null>;
+	get(key: string): Promise<Uint8Array<ArrayBuffer> | null>;
 	delete(key: string): Promise<void>;
 	exists(key: string): Promise<boolean>;
 }
@@ -46,9 +46,11 @@ class LocalFsStorage implements AttachmentStorage {
 		await writeFile(file, data);
 	}
 
-	async get(key: string): Promise<Uint8Array | null> {
+	async get(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
 		try {
-			return await readFile(this.resolve(key));
+			// Copy through Uint8Array: readFile's Buffer type doesn't narrow to
+			// Uint8Array<ArrayBuffer> for the Response BodyInit use case.
+			return new Uint8Array(await readFile(this.resolve(key)));
 		} catch (err) {
 			if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
 			throw err;
@@ -72,8 +74,7 @@ class LocalFsStorage implements AttachmentStorage {
 let storage: AttachmentStorage | null = null;
 
 export function getStorage(): AttachmentStorage {
-	storage ??= new LocalFsStorage(STORAGE_ROOT);
-	return storage;
+	return (storage ??= new LocalFsStorage(STORAGE_ROOT));
 }
 
 /**
@@ -81,9 +82,6 @@ export function getStorage(): AttachmentStorage {
  * Identical content from different references collapses onto one blob.
  */
 export function storageKeyFor(contentHash: string, filename: string): string {
-	const safe =
-		filename
-			.replace(/[^a-zA-Z0-9._-]+/g, '_')
-			.slice(0, 120) || 'file';
+	const safe = filename.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 120) || 'file';
 	return `${contentHash}/${safe}`;
 }
