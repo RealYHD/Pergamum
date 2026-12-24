@@ -1,0 +1,134 @@
+import { browser } from 'wxt/browser';
+import { getSettings, saveSettings } from '../../lib/settings';
+import { lookup, createReference, uploadAttachment } from '../../lib/api';
+import { detectIdentifier } from '../../lib/identifiers';
+
+interface ExtractResult {
+	identifier: string | null;
+	title: string | null;
+	authors: string[];
+	pdfUrl: string | null;
+}
+
+interface LookupDraft {
+	citationKey?: string;
+	title?: string | null;
+	authors?: string[];
+	year?: number | null;
+	doi?: string | null;
+	url?: string | null;
+	[junk: string]: unknown;
+}
+
+function byId(id: string): HTMLElement {
+	const el = document.getElementById(id);
+	if (!el) throw new Error(`popup element missing: ${id}`);
+	return el;
+}
+
+function inputValue(id: string): string {
+	return (byId(id) as HTMLInputElement).value;
+}
+
+function setStatus(message: string): void {
+	byId('status').textContent = message;
+}
+
+let currentDraft: LookupDraft | null = null;
+let currentPdfUrl: string | null = null;
+let currentIdentifier: string | null = null;
+
+/** Mirror the web capture key: sanitized seed + year when lookup has none. */
+function fallbackKey(draft: LookupDraft, identifier: string | null): string {
+	const seed = (draft.doi ?? draft.url ?? identifier ?? 'pergamum') as string;
+	return `${seed.toLowerCase().replace(/[^a-z0-9]/g, '')}${draft.year ?? ''}`;
+}
+
+void (async () => {
+	const settings = await getSettings();
+	(byId('serverUrl') as HTMLInputElement).value = settings.serverUrl;
+	(byId('token') as HTMLInputElement).value = settings.apiToken;
+})();
+
+byId('saveSettings').addEventListener('click', async () => {
+	await saveSettings(inputValue('serverUrl'), inputValue('token'));
+	setStatus('settings saved');
+});
+
+async function extractFromActiveTab(): Promise<ExtractResult | null> {
+	const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+	if (tab?.id === undefined) return null;
+	try {
+		const reply = (await browser.tabs.sendMessage(tab.id, { type: 'extract' })) as
+			| ExtractResult
+			| undefined;
+		return reply ?? null;
+	} catch {
+		// Content script not injected on this page (e.g. browser-internal URLs).
+		return null;
+	}
+}
+
+byId('capture').addEventListener('click', async () => {
+	setStatus('capturing…');
+	const extracted = await extractFromActiveTab();
+	const identifier = extracted?.identifier ?? detectIdentifier(window.location.href);
+	if (!identifier) {
+		setStatus('no DOI/arXiv/ISBN detected on this page');
+		return;
+	}
+	const settings = await getSettings();
+	if (!settings.serverUrl || !settings.apiToken) {
+		setStatus('set server URL and token first');
+		return;
+	}
+	currentIdentifier = identifier;
+	try {
+		const result = await lookup(settings.serverUrl, settings.apiToken, identifier);
+		currentDraft = (result.draft ?? result) as LookupDraft;
+		currentPdfUrl = extracted?.pdfUrl ?? null;
+		byId('preview').textContent = [
+			currentDraft.title,
+			(currentDraft.authors ?? []).join(', '),
+			currentDraft.year ?? '',
+			currentDraft.doi ?? ''
+		]
+			.filter((part) => part !== '')
+			.join(' — ');
+		setStatus('looked up — review and save');
+	} catch (err) {
+		setStatus(err instanceof Error ? err.message : 'lookup failed');
+	}
+});
+
+byId('save').addEventListener('click', async () => {
+	const settings = await getSettings();
+	if (!currentDraft) {
+		setStatus('nothing to save — capture first');
+		return;
+	}
+	try {
+		const created = (await createReference(settings.serverUrl, settings.apiToken, {
+			...currentDraft,
+			citationKey: currentDraft.citationKey ?? fallbackKey(currentDraft, currentIdentifier)
+		})) as { id: string; citationKey?: string };
+		if (currentPdfUrl) {
+			setStatus('downloading PDF…');
+			const pdfResponse = await fetch(currentPdfUrl);
+			if (pdfResponse.ok) {
+				setStatus('uploading PDF…');
+				await uploadAttachment(
+					settings.serverUrl,
+					settings.apiToken,
+					created.id,
+					await pdfResponse.blob()
+				);
+			}
+		}
+		setStatus(`saved ${created.citationKey ?? created.id}`);
+		currentDraft = null;
+		currentPdfUrl = null;
+	} catch (err) {
+		setStatus(err instanceof Error ? err.message : 'save failed');
+	}
+});

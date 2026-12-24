@@ -1,0 +1,16 @@
+{
+  "name": "pergamum-extension",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "wxt": "^0.21.5",
+    "typescript": "^5.4.0",
+    "vitest": "^2.0.0"
+  }
+}

@@ -6,7 +6,7 @@ node_modules
 .netlify
 .wrangler
 .cloudflare
-/.svelte-kit
+.svelte-kit
 /build
 
 # OS
@@ -29,3 +29,6 @@ vite.config.ts.timestamp-*
 # Playwright artifacts
 /test-results
 /playwright-report
+
+# wxt generated types
+.wxt
