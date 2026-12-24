@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">
+  <manifest:file-entry manifest:media-type="application/vnd.sun.star.configuration-data" manifest:full-path="description.xml"/>
+  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/core.py"/>
+  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/server.py"/>
+  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/config.py"/>
+  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/uno_glue.py"/>
+  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/jobs.py"/>
+  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/__init__.py"/>
+</manifest:manifest>

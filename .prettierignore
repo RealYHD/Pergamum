@@ -20,3 +20,6 @@ bun.lockb
 
 # extension/ is a separate npm package with its own toolchain (wxt)
 /extension/
+
+# libreoffice/ is a separate Python/UNO add-on with its own toolchain
+/libreoffice/

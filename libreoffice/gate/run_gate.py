@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Phase 6 LibreOffice add-on end-to-end gate.
+
+Prereqs: Pergamum dev server on :5173 with DB up; /usr/bin/python3.13
+(system python with python3-uno). Run:  /usr/bin/python3 libreoffice/gate/run_gate.py
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.abspath(os.path.join(HERE, "..", "src"))
+sys.path.insert(0, SRC)
+
+try:
+    import uno  # noqa: F401
+except ImportError:
+    print(
+        "FAIL: this interpreter cannot import uno. Use /usr/bin/python3 (system python with python3-uno).",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+from pergamum_citations import core  # noqa: E402
+from pergamum_citations import server as srv  # noqa: E402
+
+BASE_URL = "http://localhost:5173"
+PROFILE = "file:///tmp/pergamum-gate-profile"
+ODT = "/tmp/pergamum-gate.odt"
+SOFFICE = "/usr/bin/soffice"
+
+
+def fail(msg):
+    print("FAIL:", msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def http(method, path, data=None, cookie=None, token=None):
+    url = BASE_URL + path
+    headers = {"Content-Type": "application/json"}
+    if cookie:
+        headers["Cookie"] = cookie
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    with urllib.request.urlopen(req) as r:
+        raw = r.read()
+        return (json.loads(raw) if raw else {}), r.headers.get("Set-Cookie")
+
+
+def set_text(text, new):
+    cursor = text.createTextCursor()
+    cursor.gotoStart(False)
+    cursor.goRight(len(text.getString()), True)
+    text.insertString(cursor, new, True)
+
+
+def main():
+    subprocess.run(["rm", "-rf", "/tmp/pergamum-gate-profile"], check=False)
+    if os.path.exists(ODT):
+        os.remove(ODT)
+    proc = subprocess.Popen(
+        [
+            SOFFICE,
+            "--headless",
+            "--nologo",
+            "--nodefault",
+            "-env:UserInstallation=" + PROFILE,
+            "--accept=socket,host=localhost,port=2002;urp;",
+        ]
+    )
+
+    ctx = None
+    for _ in range(15):
+        time.sleep(2)
+        try:
+            local = uno.getComponentContext()
+            resolver = local.ServiceManager.createInstanceWithContext(
+                "com.sun.star.bridge.UnoUrlResolver", local
+            )
+            ctx = resolver.resolve(
+                "uno:socket,host=localhost,port=2002;urp;StarOffice.ComponentContext"
+            )
+            break
+        except Exception:
+            continue
+    if ctx is None:
+        proc.terminate()
+        fail("could not connect to soffice UNO socket")
+
+    desktop = ctx.ServiceManager.createInstanceWithContext(
+        "com.sun.star.frame.Desktop", ctx
+    )
+
+    # throwaway user + PAT (Better Auth session cookie -> /api/tokens)
+    email = "p6gate-{}@pergamum.test".format(int(time.time()))
+    out, ck = http(
+        "POST",
+        "/api/auth/sign-up/email",
+        {"email": email, "password": "P6-Gate-2026!", "name": "P6Gate"},
+    )
+    cookie = ck.split(";")[0] if ck else None
+    tok, _ = http("POST", "/api/tokens", {"name": "gate"}, cookie=cookie)
+    token = tok.get("plaintext")
+    if not token:
+        proc.terminate()
+        fail("no plaintext token from POST /api/tokens")
+
+    r1, _ = http(
+        "POST",
+        "/api/references",
+        {
+            "citationKey": "p6-gate-1",
+            "title": "Gate Title One",
+            "authors": ["Smith, J."],
+            "year": 2020,
+        },
+        cookie=cookie,
+        token=token,
+    )
+    r2, _ = http(
+        "POST",
+        "/api/references",
+        {
+            "citationKey": "p6-gate-2",
+            "title": "Gate Title Two",
+            "authors": ["Jones, A."],
+            "year": 2021,
+        },
+        cookie=cookie,
+        token=token,
+    )
+    id1 = r1.get("id") or r1.get("reference", {}).get("id")
+    id2 = r2.get("id") or r2.get("reference", {}).get("id")
+    if not id1 or not id2:
+        proc.terminate()
+        fail("reference creation failed: {} / {}".format(r1, r2))
+
+    try:
+        doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+        text = doc.getText()
+        body = "Intro paragraph. " + core.encode_mark(["p6-gate-1"]) + " and " + core.encode_mark(["p6-gate-2"]) + "."
+        set_text(text, body)
+
+        apa = srv.render(["p6-gate-1", "p6-gate-2"], "apa", "text", BASE_URL, token)
+        apa_entries = apa.get("bibliography") or []
+        if len(apa_entries) < 2:
+            fail("APA render returned {} entries".format(len(apa_entries)))
+        set_text(text, core.replace_bibliography(text.getString(), apa_entries))
+        doc.storeAsURL("file://" + ODT, ())
+        doc.close(True)
+
+        doc2 = desktop.loadComponentFromURL("file://" + ODT, "_blank", 0, ())
+        t2 = doc2.getText().getString()
+        marks = core.find_marks(t2)
+        if len(marks) < 2:
+            fail("marks did not round-trip through .odt save/reopen")
+        if "Gate Title One" not in t2 or "Gate Title Two" not in t2:
+            fail("APA bibliography entries missing after reopen")
+
+        ieee = srv.render(["p6-gate-1", "p6-gate-2"], "ieee", "text", BASE_URL, token)
+        ieee_entries = ieee.get("bibliography") or []
+        if ieee_entries == apa_entries:
+            fail("IEEE bibliography identical to APA")
+        set_text(doc2.getText(), core.replace_bibliography(t2, ieee_entries))
+        doc2.store()
+        doc2.close(True)
+
+        doc3 = desktop.loadComponentFromURL("file://" + ODT, "_blank", 0, ())
+        t3 = doc3.getText().getString()
+        if len(core.find_marks(t3)) < 2:
+            fail("marks lost after style-switch refresh")
+        if "[1]" not in t3 and "J. Smith" not in t3:
+            fail("IEEE formatting not present in refreshed document")
+        if "Smith, J. (2020)" in t3:
+            fail("APA bibliography still present after switch to IEEE")
+        doc3.close(True)
+    finally:
+        http("DELETE", "/api/references/" + str(id1), None, cookie=cookie, token=token)
+        http("DELETE", "/api/references/" + str(id2), None, cookie=cookie, token=token)
+        proc.terminate()
+
+    print("GATE OK")
+
+
+if __name__ == "__main__":
+    main()

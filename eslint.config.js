@@ -39,7 +39,8 @@ export default defineConfig(
 	{
 		// Vendored shadcn-svelte components: owned code, kept as upstream ships it.
 		// extension/: separate npm package with its own toolchain (wxt).
-		ignores: ['src/lib/components/ui/**', 'extension/**']
+		// libreoffice/: separate Python/UNO add-on with its own toolchain.
+		ignores: ['src/lib/components/ui/**', 'extension/**', 'libreoffice/**']
 	},
 	{
 		// Override or add rule settings here, such as:
