@@ -1,0 +1,246 @@
+/**
+ * Service-level integration tests (Phase 2 gates).
+ *
+ * These hit the dev Postgres (host port 5433) through the real services and
+ * clean up after themselves: a synthetic user is inserted, its library
+ * (and everything cascading from it) is deleted afterwards.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db } from './db.js';
+import { user } from './db/schema.js';
+import {
+	LibraryNotFoundError,
+	getOrCreateDefaultLibrary,
+	resolveLibraryId
+} from './services/library.js';
+import {
+	createReference,
+	deleteReference,
+	getReference,
+	listReferences,
+	updateReference
+} from './services/references.js';
+import { createTag, deleteTag, listTags } from './services/tags.js';
+import {
+	addReferenceToCollection,
+	createCollection,
+	deleteCollection,
+	listCollectionReferences,
+	listCollections,
+	removeReferenceFromCollection
+} from './services/collections.js';
+import {
+	deleteAttachment,
+	getAttachmentForDownload,
+	listAttachments,
+	uploadAttachment
+} from './services/attachments.js';
+import { currentVersion, getChanges } from './services/delta.js';
+import { isUniqueViolation } from './api-guard.js';
+
+const TEST_USER_ID = 'pergamum-test-user';
+let libraryId: string;
+
+beforeAll(async () => {
+	await db
+		.insert(user)
+		.values({
+			id: TEST_USER_ID,
+			name: 'Pergamum Test User',
+			email: 'pergamum-test-user@example.invalid',
+			emailVerified: true
+		})
+		.onConflictDoNothing();
+	const lib = await getOrCreateDefaultLibrary(TEST_USER_ID, 'Test Library');
+	libraryId = lib.id;
+});
+
+afterAll(async () => {
+	// Cascade: user -> library -> references/collections/tags/change_log.
+	await db.delete(user).where(eq(user.id, TEST_USER_ID));
+});
+
+describe('library', () => {
+	it('getOrCreateDefaultLibrary is idempotent', async () => {
+		const a = await getOrCreateDefaultLibrary(TEST_USER_ID);
+		const b = await getOrCreateDefaultLibrary(TEST_USER_ID);
+		expect(a.id).toBe(b.id);
+	});
+
+	it('resolveLibraryId pins owned libraries and rejects others', async () => {
+		expect(await resolveLibraryId({ id: TEST_USER_ID }, libraryId)).toBe(libraryId);
+		await expect(
+			resolveLibraryId({ id: TEST_USER_ID }, '00000000-0000-0000-0000-000000000000')
+		).rejects.toThrow(LibraryNotFoundError);
+	});
+});
+
+describe('reference CRUD', () => {
+	it('creates, fetches, updates and deletes a reference', async () => {
+		const created = await createReference(libraryId, {
+			citationKey: 'test:pergamum2026',
+			entryType: 'article',
+			title: 'A study of Pergamum altars',
+			authors: ['Harrison Deng'],
+			year: 2026,
+			doi: '10.9999/test.1',
+			extra: { customField: 'value' }
+		});
+		expect(created.citationKey).toBe('test:pergamum2026');
+
+		const fetched = await getReference(libraryId, created.id);
+		expect(fetched?.title).toBe('A study of Pergamum altars');
+		expect(fetched?.authors).toEqual(['Harrison Deng']);
+		expect(fetched?.tags).toEqual([]);
+
+		const updated = await updateReference(libraryId, created.id, { year: 2027 });
+		expect(updated?.year).toBe(2027);
+		expect(updated?.title).toBe('A study of Pergamum altars');
+
+		expect(await deleteReference(libraryId, created.id)).toBe(true);
+		expect(await getReference(libraryId, created.id)).toBeNull();
+	});
+
+	it('finds references via Postgres FTS', async () => {
+		const created = await createReference(libraryId, {
+			citationKey: 'test:fts1',
+			title: 'Ziggurats and archives of ancient Pergamum',
+			abstract: 'Full-text search over reference fields.'
+		});
+		const { rows, count } = await listReferences(libraryId, { search: 'pergamum' });
+		expect(count).toBeGreaterThanOrEqual(1);
+		expect(rows.some((row) => row.id === created.id)).toBe(true);
+		await deleteReference(libraryId, created.id);
+	});
+
+	it('enforces unique citation keys per library', async () => {
+		const created = await createReference(libraryId, { citationKey: 'test:dupe' });
+		let error: unknown = null;
+		try {
+			await createReference(libraryId, { citationKey: 'test:dupe' });
+		} catch (err) {
+			error = err;
+		}
+		expect(isUniqueViolation(error)).toBe(true);
+		await deleteReference(libraryId, created.id);
+	});
+});
+
+describe('tags', () => {
+	it('assigns tags to references and lists them', async () => {
+		const tagA = await createTag(libraryId, { name: 'test-tag-a' });
+		const tagB = await createTag(libraryId, { name: 'test-tag-b', color: '#ff0000' });
+		const ref = await createReference(libraryId, { citationKey: 'test:tagged' });
+
+		await updateReference(libraryId, ref.id, { tagIds: [tagA.id, tagB.id] });
+		const withTags = await getReference(libraryId, ref.id);
+		expect(withTags?.tags).toHaveLength(2);
+
+		const all = await listTags(libraryId);
+		expect(all.map((t) => t.name)).toContain('test-tag-a');
+
+		expect(await deleteTag(libraryId, tagA.id)).toBe(true);
+		const afterDelete = await getReference(libraryId, ref.id);
+		expect(afterDelete?.tags).toHaveLength(1);
+
+		await deleteReference(libraryId, ref.id);
+		await deleteTag(libraryId, tagB.id);
+	});
+});
+
+describe('collections', () => {
+	it('supports a tree and reference membership', async () => {
+		const ref = await createReference(libraryId, { citationKey: 'test:collected' });
+		const parent = await createCollection(libraryId, { name: 'Folder A' });
+		const child = await createCollection(libraryId, { name: 'Sub', parentId: parent.id });
+
+		const all = await listCollections(libraryId);
+		expect(all.map((c) => c.id)).toContain(child.id);
+
+		expect(await addReferenceToCollection(libraryId, parent.id, ref.id)).toBe(true);
+		// Re-adding is a no-op, not an error.
+		expect(await addReferenceToCollection(libraryId, parent.id, ref.id)).toBe(false);
+
+		const members = await listCollectionReferences(libraryId, parent.id);
+		expect(members).toHaveLength(1);
+		expect(members[0]?.reference.citationKey).toBe('test:collected');
+
+		expect(await removeReferenceFromCollection(libraryId, parent.id, ref.id)).toBe(true);
+		expect(await removeReferenceFromCollection(libraryId, parent.id, ref.id)).toBe(false);
+
+		// Deleting the parent cascades to the subtree.
+		expect(await deleteCollection(libraryId, parent.id)).toBe(true);
+		const remaining = await listCollections(libraryId);
+		expect(remaining.map((c) => c.id)).not.toContain(child.id);
+
+		await deleteReference(libraryId, ref.id);
+	});
+});
+
+describe('attachments', () => {
+	it('dedupes identical content and keeps blobs until the last row goes', async () => {
+		const refA = await createReference(libraryId, { citationKey: 'test:attach-a' });
+		const refB = await createReference(libraryId, { citationKey: 'test:attach-b' });
+		const content = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]); // %PDF-1.4
+
+		const rowA = await uploadAttachment(libraryId, refA.id, {
+			filename: 'paper.pdf',
+			mimeType: 'application/pdf',
+			data: content
+		});
+		const rowB = await uploadAttachment(libraryId, refB.id, {
+			filename: 'paper-copy.pdf',
+			mimeType: 'application/pdf',
+			data: content
+		});
+
+		// Same bytes -> same blob key (content-hash dedupe).
+		expect(rowA.contentHash).toBe(rowB.contentHash);
+		expect(rowA.storageKey).toBe(rowB.storageKey);
+
+		const downloaded = await getAttachmentForDownload(rowA.id, libraryId);
+		expect(downloaded?.data).toEqual(content);
+
+		// Deleting one row keeps the blob while another row references it.
+		expect(await deleteAttachment(libraryId, rowA.id)).toBe(true);
+		const stillThere = await getAttachmentForDownload(rowB.id, libraryId);
+		expect(stillThere?.data).toEqual(content);
+
+		// Last row gone -> blob removed.
+		expect(await deleteAttachment(libraryId, rowB.id)).toBe(true);
+		expect(await getAttachmentForDownload(rowB.id, libraryId)).toBeNull();
+
+		const listed = await listAttachments(libraryId, refA.id);
+		expect(listed).toHaveLength(0);
+
+		await deleteReference(libraryId, refA.id);
+		await deleteReference(libraryId, refB.id);
+	});
+});
+
+describe('delta (change_log)', () => {
+	it('returns changes in version order and supports incremental pulls', async () => {
+		const baseline = await currentVersion(libraryId);
+		expect(baseline).toBeGreaterThanOrEqual(1); // library creation is logged
+
+		const ref = await createReference(libraryId, { citationKey: 'test:delta' });
+		const afterCreate = await currentVersion(libraryId);
+		expect(afterCreate).toBeGreaterThan(baseline);
+
+		const changes = await getChanges(libraryId, baseline);
+		expect(changes.length).toBeGreaterThanOrEqual(1);
+		// Version order is monotonic.
+		const ids = changes.map((change) => change.id);
+		expect(ids).toEqual([...ids].sort((a, b) => a - b));
+		expect(changes.some((change) => change.entityId === ref.id && change.op === 'create')).toBe(
+			true
+		);
+
+		// Incremental pull from the latest version is empty.
+		const latest = await currentVersion(libraryId);
+		expect(await getChanges(libraryId, latest)).toHaveLength(0);
+
+		await deleteReference(libraryId, ref.id);
+	});
+});

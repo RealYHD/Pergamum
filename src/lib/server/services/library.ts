@@ -33,7 +33,10 @@ export async function getOrCreateDefaultLibrary(userId: string, name = 'My Libra
 }
 
 /** Resolve the library for a request: explicit id (must be owned) or the default. */
-export async function resolveLibraryId(user: User, requested?: string | null): Promise<string> {
+export async function resolveLibraryId(
+	user: Pick<User, 'id'>,
+	requested?: string | null
+): Promise<string> {
 	if (requested) {
 		const [lib] = await db
 			.select({ id: library.id })

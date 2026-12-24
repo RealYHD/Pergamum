@@ -78,10 +78,10 @@ export function getStorage(): AttachmentStorage {
 }
 
 /**
- * storageKey for a content-hashed blob: `<hash>/<sanitized filename>`.
- * Identical content from different references collapses onto one blob.
+ * storageKey for a content-hashed blob: the sha256 hash itself. Identical
+ * content from different references collapses onto one blob; per-attachment
+ * filenames live on the attachment row, not in the storage key.
  */
-export function storageKeyFor(contentHash: string, filename: string): string {
-	const safe = filename.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 120) || 'file';
-	return `${contentHash}/${safe}`;
+export function storageKeyFor(contentHash: string): string {
+	return contentHash;
 }

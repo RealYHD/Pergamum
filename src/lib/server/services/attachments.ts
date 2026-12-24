@@ -30,7 +30,7 @@ export async function uploadAttachment(libraryId: string, referenceId: string, f
 	if (!ref) throw new ReferenceNotFoundError();
 
 	const hash = sha256Hex(file.data);
-	const key = storageKeyFor(hash, file.filename);
+	const key = storageKeyFor(hash);
 	const storage = getStorage();
 	// Dedupe: identical content collapses onto one blob (keyed by hash).
 	if (!(await storage.exists(key))) await storage.put(key, file.data);
