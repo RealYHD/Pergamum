@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # Node 24: user-approved newer runtime; engines allow >=22.12.
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (prettier + eslint)
+        run: npm run lint
+
+      - name: Type check (svelte-check)
+        run: npm run check
+
+      - name: Unit tests (vitest)
+        run: npm test
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write # @semantic-release/github success/fail steps
+      pull-requests: write # touch PRs linked to the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # semantic-release needs full history + tags
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          # Node 22 (npm 10.x): semantic-release 25 supports ^22.14, and the
+          # npm 12 generation (Node 26) defaults allow-remote=none, which
+          # refuses the npm-package dependency in the semantic-release tree.
+          node-version: '22'
+      - name: Install release tooling
+        run: npm ci
+      - name: semantic-release
+        run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
