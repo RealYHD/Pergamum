@@ -13,3 +13,7 @@ bun.lockb
 
 # local attachment store (dev filesystem storage)
 /data/
+
+# Playwright artifacts (machine-written)
+/test-results/
+/playwright-report/

@@ -16,7 +16,9 @@ export const GET: RequestHandler = async (event) => {
 			event.url.searchParams.get('libraryId')
 		);
 		const rows = await listAttachments(libraryId, event.params.id);
-		return json({ attachments: rows.map((row) => row.attachment) });
+		return json({
+			attachments: rows.map((row) => ({ ...row.attachment, size: row.attachment.sizeBytes }))
+		});
 	} catch (err) {
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		throw err;

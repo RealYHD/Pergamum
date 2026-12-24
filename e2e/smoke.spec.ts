@@ -1,0 +1,80 @@
+import { test, expect } from '@playwright/test';
+
+test('pergamum phase 3 smoke', async ({ page }) => {
+	const email = `e2e-${Date.now()}@pergamum.test`;
+	const password = 'E2E-Test-2026!';
+
+	// (1) signup
+	await page.goto('/login');
+	await page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
+	await page.getByTestId('signup-toggle').click();
+	await page.getByTestId('login-name').fill('E2E');
+	await page.getByTestId('login-email').fill(email);
+	await page.getByTestId('login-password').fill(password);
+	await page.getByTestId('login-submit').click();
+	await expect(page).toHaveURL(/\/library/);
+
+	// (2) import 2-entry BibTeX
+	const fixture =
+		`@article{a, title={DNA barcode one}, author={Smith}, year={2020}, customField={cf1}}\n` +
+		`@article{b, title={Other paper}, author={Jones}, year={2021}}`;
+	await page.getByTestId('import-textarea').fill(fixture);
+	await page.getByTestId('import-format').selectOption('bibtex');
+	await page.getByTestId('import-submit').click();
+	const report = page.getByTestId('import-report');
+	await expect(report).toContainText('imported 2');
+	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(2);
+
+	// (3) search 'dna' -> 1 row
+	await page.getByTestId('search-input').fill('dna');
+	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(1);
+
+	// (4) edit renamed title
+	await page.locator('[data-testid=reference-row] a').first().click();
+	await expect(page).toHaveURL(/\/references\//);
+	await page.getByTestId('editor-title').fill('Renamed by E2E');
+	await page.getByTestId('editor-save').click();
+	await expect(page).toHaveURL(/\/library/);
+	await page.getByTestId('search-input').fill('');
+	const renamedRow = page.locator('[data-testid=reference-row]').first();
+	await expect(renamedRow).toContainText('Renamed by E2E');
+
+	// (5) upload attachment in editor
+	await renamedRow.locator('a').first().click();
+	await expect(page).toHaveURL(/\/references\//);
+	await page.getByTestId('attachment-upload').setInputFiles({
+		name: 'test.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.from('%PDF-1.4\n%E2E\n%%EOF')
+	});
+	await expect(page.locator('[data-testid=attachment-row]').first()).toBeVisible();
+
+	// (6) capture DOI
+	await page.goto('/library');
+	await page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
+	await page.getByTestId('capture-input').fill('10.1038/nature12376');
+	await page.getByTestId('capture-submit').click();
+	await expect(page.getByTestId('capture-preview')).toBeVisible();
+	await page.getByTestId('capture-save').click();
+	await page.getByTestId('search-input').fill('');
+	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(3);
+
+	// (7) export bibtex
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByTestId('export-bibtex').click()
+	]);
+	expect(download.suggestedFilename()).toBe('pergamum-export.bib');
+
+	// (8) cleanup: delete each reference via API, reusing session cookie
+	const ids = await page.evaluate(
+		() =>
+			Array.from(document.querySelectorAll('[data-testid=reference-row]'))
+				.map((el) => el.getAttribute('data-id'))
+				.filter(Boolean) as string[]
+	);
+	for (const id of ids) {
+		await page.request.delete(`/api/references/${id}`);
+	}
+	// Note: the user row cannot be deleted via API; left in dev DB.
+});
