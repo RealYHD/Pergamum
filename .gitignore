@@ -32,3 +32,7 @@ vite.config.ts.timestamp-*
 
 # wxt generated types
 .wxt
+
+# Python bytecode (libreoffice add-on) and oxt build artifacts
+__pycache__/
+/libreoffice/dist/
