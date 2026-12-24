@@ -44,10 +44,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          # Node 22 (npm 10.x): semantic-release 25 supports ^22.14, and the
-          # npm 12 generation (Node 26) defaults allow-remote=none, which
-          # refuses the npm-package dependency in the semantic-release tree.
-          node-version: '22'
+          # Node 24: the lockfile is npm-12 generation (local dev npm); the
+          # test job's npm ci is green on 24, and semantic-release 25.0.9
+          # engines allow it. (basalt-status pins 22 for an npm-10-era
+          # lockfile; npm 10 cannot read this lockfile — edgesOut crash.)
+          node-version: '24'
       - name: Install release tooling
         run: npm ci
       - name: semantic-release
