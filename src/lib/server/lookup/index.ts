@@ -10,11 +10,20 @@ import { fetchArxiv } from './arxiv.js';
 
 export type LookupSource = 'crossref' | 'openlibrary' | 'arxiv';
 
+/**
+ * Clients (web capture box, browser extension) may prefix identifiers
+ * ("arxiv:1706.03762", "isbn:978..."); strip before classifying/fetching.
+ */
+function normalizeIdentifier(identifier: string): string {
+	return identifier.trim().replace(/^(arxiv|isbn):/i, '');
+}
+
 export function classify(identifier: string): LookupSource {
-	if (/^10\.\d{4,9}\//.test(identifier)) return 'crossref';
-	if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(identifier)) return 'arxiv';
-	if (/^\d{9}[\dXx]$|^\d{13}$|^(\d+-)+\d[-\dXx]*$/.test(identifier)) {
-		const digits = identifier.replace(/[^\dXx]/g, '');
+	const id = normalizeIdentifier(identifier);
+	if (/^10\.\d{4,9}\//.test(id)) return 'crossref';
+	if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(id)) return 'arxiv';
+	if (/^\d{9}[\dXx]$|^\d{13}$|^(\d+-)+\d[-\dXx]*$/.test(id)) {
+		const digits = id.replace(/[^\dXx]/g, '');
 		if (digits.length === 10 || digits.length === 13) return 'openlibrary';
 	}
 	throw new Error('unsupported identifier');
@@ -26,10 +35,11 @@ export interface LookupResult {
 }
 
 export async function lookupMetadata(identifier: string, contact?: string): Promise<LookupResult> {
-	const source = classify(identifier);
+	const id = normalizeIdentifier(identifier);
+	const source = classify(id);
 	let draft: Partial<ReferenceInput>;
-	if (source === 'crossref') draft = await fetchCrossref(identifier, contact);
-	else if (source === 'arxiv') draft = await fetchArxiv(identifier);
-	else draft = await fetchOpenLibrary(identifier);
+	if (source === 'crossref') draft = await fetchCrossref(id, contact);
+	else if (source === 'arxiv') draft = await fetchArxiv(id);
+	else draft = await fetchOpenLibrary(id);
 	return { source, draft };
 }

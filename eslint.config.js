@@ -38,7 +38,8 @@ export default defineConfig(
 	},
 	{
 		// Vendored shadcn-svelte components: owned code, kept as upstream ships it.
-		ignores: ['src/lib/components/ui/**']
+		// extension/: separate npm package with its own toolchain (wxt).
+		ignores: ['src/lib/components/ui/**', 'extension/**']
 	},
 	{
 		// Override or add rule settings here, such as:

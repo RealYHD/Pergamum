@@ -49,6 +49,11 @@ jobs:
       - name: Unit tests (vitest)
         run: npm test
 
+      - name: Build browser extension (wxt, chrome + firefox targets)
+        run: |
+          npm --prefix extension ci
+          npm --prefix extension run build
+
   release:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

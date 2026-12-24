@@ -17,3 +17,6 @@ bun.lockb
 # Playwright artifacts (machine-written)
 /test-results/
 /playwright-report/
+
+# extension/ is a separate npm package with its own toolchain (wxt)
+/extension/

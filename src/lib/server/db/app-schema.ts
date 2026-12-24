@@ -254,6 +254,22 @@ export const tagRelations = relations(tag, ({ many }) => ({
 	references: many(referenceTag)
 }));
 
+export const apiToken = pgTable(
+	'api_token',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		tokenHash: text('token_hash').notNull(),
+		prefix: text('prefix').notNull(),
+		lastUsedAt: timestamp('last_used_at'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [uniqueIndex('api_token_token_hash_idx').on(table.tokenHash)]
+);
+
 export const attachmentRelations = relations(attachment, ({ one }) => ({
 	reference: one(reference, {
 		fields: [attachment.referenceId],
