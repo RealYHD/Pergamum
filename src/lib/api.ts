@@ -139,6 +139,26 @@ export function attachmentDownloadUrl(id: string): string {
 	return `/api/attachments/${id}`;
 }
 
+export interface TokenSummary {
+	id: string;
+	name: string;
+	prefix: string;
+	lastUsedAt: string | null;
+	createdAt: string;
+}
+
+export function listTokens(): Promise<{ tokens: TokenSummary[] }> {
+	return request('/api/tokens');
+}
+
+export function createToken(name: string): Promise<TokenSummary & { plaintext: string }> {
+	return request('/api/tokens', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export function revokeToken(id: string): Promise<void> {
+	return request(`/api/tokens/${id}`, { method: 'DELETE' });
+}
+
 export function listTags(): Promise<TagSummary[]> {
 	return request('/api/tags');
 }

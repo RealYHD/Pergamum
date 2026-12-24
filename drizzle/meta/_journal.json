@@ -15,6 +15,13 @@
       "when": 1798137817965,
       "tag": "0001_unusual_wasp",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798143635646,
+      "tag": "0002_huge_tempest",
+      "breakpoints": true
     }
   ]
 }
