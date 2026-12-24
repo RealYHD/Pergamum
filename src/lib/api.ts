@@ -159,6 +159,26 @@ export function revokeToken(id: string): Promise<void> {
 	return request(`/api/tokens/${id}`, { method: 'DELETE' });
 }
 
+export interface CslStyleSummary {
+	id: string;
+	title: string;
+}
+
+export function listCslStyles(): Promise<{ styles: CslStyleSummary[] }> {
+	return request('/api/csl/styles');
+}
+
+export function renderCitations(
+	keys: string[],
+	style: string,
+	format: 'html' | 'text' = 'text'
+): Promise<{ style: string; format: string; citations: string[]; bibliography: string[] }> {
+	return request('/api/csl/render', {
+		method: 'POST',
+		body: JSON.stringify({ keys, style, format })
+	});
+}
+
 export function listTags(): Promise<TagSummary[]> {
 	return request('/api/tags');
 }

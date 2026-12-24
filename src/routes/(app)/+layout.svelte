@@ -29,6 +29,7 @@
 			<a href="/library" class="text-lg font-semibold">Pergamum</a>
 			<nav class="gap-4 text-sm flex items-center">
 				<a href="/library">Library</a>
+				<a href="/cite">Cite</a>
 				<a href="/settings">Settings</a>
 				<span class="text-muted-foreground">{data.user.email}</span>
 				<Button variant="outline" size="sm" onclick={signOut}>Sign out</Button>
