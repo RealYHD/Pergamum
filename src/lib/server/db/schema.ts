@@ -3,7 +3,8 @@
  *
  * - auth-schema.ts: Better Auth core tables (user, session, account,
  *   verification) — regenerate with `./node_modules/.bin/better-auth generate -y`.
- * - App tables (references, collections, tags, attachments, changelog)
- *   land in Phase 2 (app-schema.ts, re-exported here).
+ * - app-schema.ts: Pergamum app tables (library, reference, collection, tag,
+ *   attachment, change_log) — Phase 2.
  */
 export * from './auth-schema.js';
+export * from './app-schema.js';

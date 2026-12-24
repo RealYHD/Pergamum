@@ -1,0 +1,255 @@
+/**
+ * Pergamum app schema (Phase 2).
+ *
+ * Conventions:
+ * - UUID PKs with DB-side gen_random_uuid() defaults; Better Auth tables keep
+ *   their text ids (library.owner_id references user.id).
+ * - Every mutation writes a change_log row (D7: server-authoritative sync,
+ *   versioned changelog, clients pull deltas — change_log.id IS the version).
+ * - Reference keeps BibTeX-derived fields as explicit columns plus an `extra`
+ *   jsonb bag for arbitrary key/value fields (plan: "BibTeX-derived fields +
+ *   arbitrary key/value").
+ * - FTS: generated tsvector over title/abstract/citation_key/keywords + GIN.
+ */
+import { sql, type AnyPgColumn, relations } from 'drizzle-orm';
+import {
+	bigint,
+	bigserial,
+	customType,
+	index,
+	integer,
+	jsonb,
+	primaryKey,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid
+} from 'drizzle-orm/pg-core';
+import { user } from './auth-schema.js';
+
+// drizzle-orm 0.45's pg-core does not export a tsvector column type;
+// customType covers it (generated column + GIN index below).
+const tsvector = customType<{ data: string }>({
+	dataType() {
+		return 'tsvector';
+	}
+});
+
+export const library = pgTable('library', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	name: text('name').notNull(),
+	ownerId: text('owner_id')
+		.notNull()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	createdAt: timestamp('created_at').defaultNow().notNull(),
+	updatedAt: timestamp('updated_at')
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull()
+});
+
+export const reference = pgTable(
+	'reference',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		libraryId: uuid('library_id')
+			.notNull()
+			.references(() => library.id, { onDelete: 'cascade' }),
+		citationKey: text('citation_key').notNull(),
+		entryType: text('entry_type').notNull().default('misc'),
+		// BibTeX-derived fields
+		title: text('title'),
+		authors: jsonb('authors').$type<string[]>().default(sql`'[]'::jsonb`).notNull(),
+		year: integer('year'),
+		date: text('date'),
+		journal: text('journal'),
+		booktitle: text('booktitle'),
+		publisher: text('publisher'),
+		volume: text('volume'),
+		issue: text('issue'),
+		pages: text('pages'),
+		edition: text('edition'),
+		doi: text('doi'),
+		url: text('url'),
+		isbn: text('isbn'),
+		issn: text('issn'),
+		abstract: text('abstract'),
+		keywords: text('keywords'),
+		language: text('language'),
+		// Arbitrary key/value fields (unknown BibTeX fields, user-added data)
+		extra: jsonb('extra').$type<Record<string, string>>().default(sql`'{}'::jsonb`).notNull(),
+		// Full-text search (generated column; see GIN index below)
+		searchVector: tsvector('search_vector').generatedAlwaysAs(
+			sql`to_tsvector('english', coalesce(title, ' ') || ' ' || coalesce(abstract, ' ') || ' ' || coalesce(citation_key, ' ') || ' ' || coalesce(keywords, ' '))`
+		),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [
+		uniqueIndex('reference_library_citation_key_idx').on(table.libraryId, table.citationKey),
+		index('reference_library_idx').on(table.libraryId),
+		index('reference_search_idx').using('gin', table.searchVector)
+	]
+);
+
+export const collection = pgTable(
+	'collection',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		libraryId: uuid('library_id')
+			.notNull()
+			.references(() => library.id, { onDelete: 'cascade' }),
+		// Tree structure: null = top level; cascade deletes the subtree.
+		parentId: uuid('parent_id').references((): AnyPgColumn => collection.id, {
+			onDelete: 'cascade'
+		}),
+		name: text('name').notNull(),
+		position: integer('position').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [
+		uniqueIndex('collection_library_name_idx').on(table.libraryId, table.name),
+		index('collection_library_idx').on(table.libraryId)
+	]
+);
+
+export const collectionReference = pgTable(
+	'collection_reference',
+	{
+		collectionId: uuid('collection_id')
+			.notNull()
+			.references(() => collection.id, { onDelete: 'cascade' }),
+		referenceId: uuid('reference_id')
+			.notNull()
+			.references(() => reference.id, { onDelete: 'cascade' }),
+		addedAt: timestamp('added_at').defaultNow().notNull()
+	},
+	(table) => [primaryKey({ columns: [table.collectionId, table.referenceId] })]
+);
+
+export const tag = pgTable(
+	'tag',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		libraryId: uuid('library_id')
+			.notNull()
+			.references(() => library.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		color: text('color'),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [uniqueIndex('tag_library_name_idx').on(table.libraryId, table.name)]
+);
+
+export const referenceTag = pgTable(
+	'reference_tag',
+	{
+		referenceId: uuid('reference_id')
+			.notNull()
+			.references(() => reference.id, { onDelete: 'cascade' }),
+		tagId: uuid('tag_id')
+			.notNull()
+			.references(() => tag.id, { onDelete: 'cascade' })
+	},
+	(table) => [primaryKey({ columns: [table.referenceId, table.tagId] })]
+);
+
+export const attachment = pgTable(
+	'attachment',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		referenceId: uuid('reference_id')
+			.notNull()
+			.references(() => reference.id, { onDelete: 'cascade' }),
+		filename: text('filename').notNull(),
+		mimeType: text('mime_type'),
+		sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+		// sha256 hex of the content — storage layer dedupes blobs by hash.
+		contentHash: text('content_hash').notNull(),
+		// Key inside the storage abstraction (local filesystem for dev).
+		storageKey: text('storage_key').notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [
+		index('attachment_reference_idx').on(table.referenceId),
+		index('attachment_content_hash_idx').on(table.contentHash)
+	]
+);
+
+/**
+ * Versioned changelog (D7). `id` is the monotonic version: the delta endpoint
+ * returns all rows with id > ?since. payload = new row state (null for delete).
+ */
+export const changeLog = pgTable(
+	'change_log',
+	{
+		id: bigserial('id', { mode: 'number' }).primaryKey(),
+		libraryId: uuid('library_id')
+			.notNull()
+			.references(() => library.id, { onDelete: 'cascade' }),
+		entityType: text('entity_type').notNull(),
+		entityId: text('entity_id').notNull(),
+		op: text('op').notNull(),
+		payload: jsonb('payload'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [index('change_log_library_idx').on(table.libraryId)]
+);
+
+export const libraryRelations = relations(library, ({ many }) => ({
+	references: many(reference),
+	collections: many(collection),
+	tags: many(tag),
+	changeLog: many(changeLog)
+}));
+
+export const referenceRelations = relations(reference, ({ one, many }) => ({
+	library: one(library, {
+		fields: [reference.libraryId],
+		references: [library.id]
+	}),
+	attachments: many(attachment),
+	tags: many(referenceTag),
+	collections: many(collectionReference)
+}));
+
+export const collectionRelations = relations(collection, ({ one, many }) => ({
+	library: one(library, {
+		fields: [collection.libraryId],
+		references: [library.id]
+	}),
+	parent: one(collection, {
+		fields: [collection.parentId],
+		references: [collection.id],
+		relationName: 'collectionParent'
+	}),
+	children: many(collection, { relationName: 'collectionParent' }),
+	references: many(collectionReference)
+}));
+
+export const tagRelations = relations(tag, ({ many }) => ({
+	references: many(referenceTag)
+}));
+
+export const attachmentRelations = relations(attachment, ({ one }) => ({
+	reference: one(reference, {
+		fields: [attachment.referenceId],
+		references: [reference.id]
+	})
+}));
