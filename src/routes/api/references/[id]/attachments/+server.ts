@@ -1,0 +1,52 @@
+import { json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { badRequest, notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
+import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ReferenceNotFoundError,
+	listAttachments,
+	uploadAttachment
+} from '#lib/server/services/attachments.js';
+
+export const GET: RequestHandler = async (event) => {
+	if (!requireUser(event.locals.user)) return unauthorized();
+	try {
+		const libraryId = await resolveLibraryId(
+			event.locals.user,
+			event.url.searchParams.get('libraryId')
+		);
+		const rows = await listAttachments(libraryId, event.params.id);
+		return json({ attachments: rows.map((row) => row.attachment) });
+	} catch (err) {
+		if (err instanceof LibraryNotFoundError) return notFound('library');
+		throw err;
+	}
+};
+
+export const POST: RequestHandler = async (event) => {
+	if (!requireUser(event.locals.user)) return unauthorized();
+	let form: FormData;
+	try {
+		form = await event.request.formData();
+	} catch {
+		return badRequest('multipart form data required');
+	}
+	const file = form.get('file');
+	if (!(file instanceof File)) return badRequest('file field required');
+	try {
+		const libraryId = await resolveLibraryId(
+			event.locals.user,
+			event.url.searchParams.get('libraryId')
+		);
+		const row = await uploadAttachment(libraryId, event.params.id, {
+			filename: file.name,
+			mimeType: file.type || null,
+			data: new Uint8Array(await file.arrayBuffer())
+		});
+		return json(row, { status: 201 });
+	} catch (err) {
+		if (err instanceof LibraryNotFoundError) return notFound('library');
+		if (err instanceof ReferenceNotFoundError) return notFound('reference');
+		throw err;
+	}
+};
