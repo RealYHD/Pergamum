@@ -3,7 +3,7 @@ import { cn } from './utils.js';
 
 describe('cn', () => {
 	it('merges class names and drops falsy values', () => {
-		expect(cn('a', false && 'b', 'c')).toBe('a c');
+		expect(cn('a', undefined, null, 'c')).toBe('a c');
 	});
 
 	it('lets later Tailwind classes win over conflicting earlier ones', () => {
