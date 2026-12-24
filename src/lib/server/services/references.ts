@@ -123,7 +123,21 @@ export async function listReferences(libraryId: string, opts: ListOptions = {}) 
 		.select({ count: sql`count(*)::int` })
 		.from(reference)
 		.where(and(...conditions));
-	return { rows, count: Number(count ?? 0) };
+	const tagRows = await db
+		.select({ referenceId: referenceTag.referenceId, tag })
+		.from(referenceTag)
+		.innerJoin(tag, eq(referenceTag.tagId, tag.id))
+		.where(
+			inArray(
+				referenceTag.referenceId,
+				rows.map((r) => r.id)
+			)
+		);
+	const withTags = rows.map((r) => ({
+		...r,
+		tags: tagRows.filter((t) => t.referenceId === r.id).map((t) => t.tag)
+	}));
+	return { rows: withTags, count: Number(count ?? 0) };
 }
 
 export async function getReference(libraryId: string, id: string) {

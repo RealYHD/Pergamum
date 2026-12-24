@@ -43,6 +43,14 @@ export default defineConfig(
 	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
-		rules: {}
+		rules: {
+			// SvelteKit 3's generated typed-route union (resolve()'s parameter
+			// type) does not line up with group-route URLs, so mandating
+			// resolve() at every href/goto yields call-site type errors that
+			// cannot be fixed at the call site. Base path is '/', so plain
+			// pathnames are base-safe today. Revisit when kit's typed routes
+			// stabilise.
+			'svelte/no-navigation-without-resolve': 'off'
+		}
 	}
 );

@@ -25,3 +25,7 @@ vite.config.ts.timestamp-*
 
 # Local attachment store (dev filesystem storage — plan D6)
 /data
+
+# Playwright artifacts
+/test-results
+/playwright-report
