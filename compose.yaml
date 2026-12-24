@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: pergamum-db
+    environment:
+      POSTGRES_USER: pergamum
+      POSTGRES_PASSWORD: pergamum
+      POSTGRES_DB: pergamum
+    ports:
+      # Host 5432 is occupied on Gargantua; the dev stack uses 5433.
+      - '5433:5432'
+    volumes:
+      # postgres:18+ expects the mount at /var/lib/postgresql (pg_ctlcluster layout),
+      # NOT /var/lib/postgresql/data.
+      - pergamum-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U pergamum -d pergamum']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pergamum-pgdata:
