@@ -72,7 +72,6 @@ def refresh_bibliography(style=None):
     doc = get_document()
     text = doc.getText()
     style = style or get_style()
-    base_url, token = _settings()
     marks = core.find_marks(text.getString())
     keys = []
     for mark in marks:
@@ -81,6 +80,7 @@ def refresh_bibliography(style=None):
                 keys.append(key)
     entries = []
     if keys:
+        base_url, token = _settings()
         rendered = server.render(keys, style, "text", base_url, token)
         entries = rendered.get("bibliography") or []
     new_text = core.replace_bibliography(text.getString(), entries)

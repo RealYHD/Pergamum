@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">
-  <manifest:file-entry manifest:media-type="application/vnd.sun.star.configuration-data" manifest:full-path="description.xml"/>
-  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/core.py"/>
-  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/server.py"/>
-  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/config.py"/>
-  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/uno_glue.py"/>
-  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/jobs.py"/>
-  <manifest:file-entry manifest:media-type="application/python" manifest:full-path="pergamum_citations/__init__.py"/>
+<!DOCTYPE manifest:manifest PUBLIC "-//OpenOffice.org//DTD Manifest 1.0//EN" "Manifest.dtd">
+<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest">
+  <manifest:file-entry manifest:media-type="application/vnd.sun.star.framework-script" manifest:full-path="pergamum_citations"/>
+  <manifest:file-entry manifest:media-type="application/vnd.sun.star.configuration-data" manifest:full-path="Addons.xcu"/>
 </manifest:manifest>

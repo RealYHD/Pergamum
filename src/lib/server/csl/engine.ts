@@ -81,5 +81,12 @@ export async function renderCitations(
 		)
 	);
 	const [, entries] = engine.makeBibliography();
-	return { citations, bibliography: entries };
+	const out = (value: string): string =>
+		format === 'text'
+			? value
+					.replace(/<[^>]*>/g, '')
+					.replace(/\s+/g, ' ')
+					.trim()
+			: value;
+	return { citations: citations.map(out), bibliography: entries.map(out) };
 }

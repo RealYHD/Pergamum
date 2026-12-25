@@ -16,7 +16,13 @@ from com.sun.star.beans import PropertyValue  # noqa: F401
 import uno
 import unohelper
 
-from pergamum_citations import uno_glue
+from pergamum_citations import config, uno_glue
+
+
+def warm():
+    """No-op so the scripting provider imports this module (registering the
+    job service) before Basic's CreateUnoService looks for it."""
+    return True
 
 
 class PergamumJob(unohelper.Base, XJobExecutor):
@@ -35,6 +41,16 @@ class PergamumJob(unohelper.Base, XJobExecutor):
             return uno_glue.refresh_bibliography(actions.get("Style"))
         if action == "style":
             uno_glue.set_style(str(actions.get("Style", "apa")))
+            return True
+        if action == "configure":
+            cfg = config.load()
+            url = actions.get("Keys")
+            token = actions.get("Extra2")
+            if url:
+                cfg["server_url"] = str(url)
+            if token:
+                cfg["token"] = str(token)
+            config.save(cfg)
             return True
         return uno_glue.status()
 

@@ -1,0 +1,118 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Addons" oor:package="org.openoffice.Office">
+  <node oor:name="AddonUI">
+    <node oor:name="OfficeMenuBar">
+      <node oor:name="org.pergamum.citations:Menu" oor:op="replace">
+        <prop oor:name="Title" oor:type="xs:string">
+          <value xml:lang="en">Pergamum</value>
+        </prop>
+        <node oor:name="Submenu">
+          <node oor:name="insert" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string">
+              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_insert?language=Python&amp;location=application</value>
+            </prop>
+            <prop oor:name="Target" oor:type="xs:string">
+              <value>_self</value>
+            </prop>
+            <prop oor:name="Title" oor:type="xs:string">
+              <value xml:lang="en">Insert citation...</value>
+            </prop>
+          </node>
+          <node oor:name="refresh" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string">
+              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_refresh?language=Python&amp;location=application</value>
+            </prop>
+            <prop oor:name="Target" oor:type="xs:string">
+              <value>_self</value>
+            </prop>
+            <prop oor:name="Title" oor:type="xs:string">
+              <value xml:lang="en">Refresh bibliography</value>
+            </prop>
+          </node>
+          <node oor:name="style" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string">
+              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_style_cycle?language=Python&amp;location=application</value>
+            </prop>
+            <prop oor:name="Target" oor:type="xs:string">
+              <value>_self</value>
+            </prop>
+            <prop oor:name="Title" oor:type="xs:string">
+              <value xml:lang="en">Switch style...</value>
+            </prop>
+          </node>
+          <node oor:name="settings" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string">
+              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_settings?language=Python&amp;location=application</value>
+            </prop>
+            <prop oor:name="Target" oor:type="xs:string">
+              <value>_self</value>
+            </prop>
+            <prop oor:name="Title" oor:type="xs:string">
+              <value xml:lang="en">Settings...</value>
+            </prop>
+          </node>
+        </node>
+      </node>
+    </node>
+    <node oor:name="OfficeToolBar">
+      <node oor:name="org.pergamum.citations:Toolbar" oor:op="replace">
+        <node oor:name="insert" oor:op="replace">
+          <prop oor:name="URL">
+            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_insert?language=Python&amp;location=application</value>
+          </prop>
+          <prop oor:name="Title">
+            <value xml:lang="en">Insert Pergamum citation</value>
+          </prop>
+          <prop oor:name="Target" oor:type="xs:string">
+            <value>_self</value>
+          </prop>
+          <prop oor:name="Context" oor:type="xs:string">
+            <value>com.sun.star.text.TextDocument</value>
+          </prop>
+        </node>
+        <node oor:name="refresh" oor:op="replace">
+          <prop oor:name="URL">
+            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_refresh?language=Python&amp;location=application</value>
+          </prop>
+          <prop oor:name="Title">
+            <value xml:lang="en">Refresh Pergamum bibliography</value>
+          </prop>
+          <prop oor:name="Target" oor:type="xs:string">
+            <value>_self</value>
+          </prop>
+          <prop oor:name="Context" oor:type="xs:string">
+            <value>com.sun.star.text.TextDocument</value>
+          </prop>
+        </node>
+        <node oor:name="style" oor:op="replace">
+          <prop oor:name="URL">
+            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_style_cycle?language=Python&amp;location=application</value>
+          </prop>
+          <prop oor:name="Title">
+            <value xml:lang="en">Switch Pergamum citation style</value>
+          </prop>
+          <prop oor:name="Target" oor:type="xs:string">
+            <value>_self</value>
+          </prop>
+          <prop oor:name="Context" oor:type="xs:string">
+            <value>com.sun.star.text.TextDocument</value>
+          </prop>
+        </node>
+        <node oor:name="settings" oor:op="replace">
+          <prop oor:name="URL">
+            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_settings?language=Python&amp;location=application</value>
+          </prop>
+          <prop oor:name="Title">
+            <value xml:lang="en">Pergamum settings</value>
+          </prop>
+          <prop oor:name="Target" oor:type="xs:string">
+            <value>_self</value>
+          </prop>
+          <prop oor:name="Context" oor:type="xs:string">
+            <value>com.sun.star.text.TextDocument</value>
+          </prop>
+        </node>
+      </node>
+    </node>
+  </node>
+</oor:component-data>
