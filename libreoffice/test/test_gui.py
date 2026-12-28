@@ -66,7 +66,7 @@ class GuiTests(unittest.TestCase):
 
     def test_style_cycle_wraps(self):
         with (
-            mock.patch.object(gui.uno_glue, "get_style", return_value="mla"),
+            mock.patch.object(gui.uno_glue, "get_style", return_value="nature"),
             mock.patch.object(gui.uno_glue, "set_style") as set_style,
             mock.patch.object(gui.uno_glue, "refresh_bibliography"),
         ):

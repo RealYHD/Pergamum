@@ -80,29 +80,61 @@ def document_marks():
 
 
 def refresh_bibliography(style=None):
-    """Re-render every citation mark and replace/insert the bibliography block."""
+    """Re-render every citation mark (inline notation + bibliography block)."""
     doc = get_document()
     text = doc.getText()
     style = style or get_style()
-    marks = core.find_marks(text.getString())
-    keys = []
-    for mark in marks:
-        for key in mark:
-            if key not in keys:
-                keys.append(key)
+    old = text.getString()
+    spans = core.find_mark_spans(old)
+    rendered = None
     entries = []
-    if keys:
+    if spans:
         base_url, token = _settings()
-        rendered = server.render(keys, style, "text", base_url, token)
+        rendered = server.render(
+            [key for _, _, keys in spans for key in keys],
+            style, "text", base_url, token,
+            marks=[keys for _, _, keys in spans],
+        )
         entries = rendered.get("bibliography") or []
-    new_text = core.replace_bibliography(text.getString(), entries)
-    if new_text != text.getString():
+    new_text = core.replace_bibliography(old, entries)
+    if spans and rendered:
+        inline = core.replace_inline(
+            new_text, rendered.get("citations") or []
+        )
+        if inline != new_text:
+            new_text = inline
+    if new_text != old:
         cursor = text.createTextCursor()
         cursor.gotoStart(False)
-        cursor.goRight(len(text.getString()), True)
+        cursor.goRight(len(old), True)
         text.insertString(cursor, new_text, True)
         _hide_spans(text, new_text)
+        _apply_superscript(text, new_text, bool(rendered and rendered.get("superscript")))
     return style
+
+
+def _apply_superscript(text, new_text, superscript):
+    """Raise (or un-raise) the visible inline citation after each mark."""
+    marks = list(core.MARK_SPAN_RE.finditer(new_text))
+    lasts = list(core.LAST_SPAN_RE.finditer(new_text))
+    li = 0
+    for i, m in enumerate(marks):
+        while li < len(lasts) and lasts[li].start() < m.end():
+            li += 1
+        if li >= len(lasts) or lasts[li].start() > m.end():
+            continue
+        start, end = m.end(), lasts[li].start()
+        li += 1
+        if end <= start:
+            continue
+        try:
+            cursor = text.createTextCursor()
+            cursor.gotoStart(False)
+            cursor.goRight(start, False)
+            cursor.goRight(end - start, True)
+            cursor.setPropertyValue("CharEscapement", 33 if superscript else 0)
+        except Exception:
+            pass  # cosmetic only
 
 
 def _hide_spans(text, new_text):

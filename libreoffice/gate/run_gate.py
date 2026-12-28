@@ -180,6 +180,39 @@ def main():
         if "Smith, J. (2020)" in t3:
             fail("APA bibliography still present after switch to IEEE")
         doc3.close(True)
+
+        # Inline notation through the real refresh path (idempotent across
+        # style switches): visible citation sits between mark and LAST envelope.
+        from pergamum_citations import config as cfgmod
+        from pergamum_citations import uno_glue
+
+        class RemoteUno:
+            """External process: point the glue at the remote office context."""
+
+            @staticmethod
+            def getComponentContext():
+                return ctx
+
+        uno_glue.uno = RemoteUno()
+        cfgmod.load = lambda: {"server_url": BASE_URL, "token": token, "style": "apa"}
+        doc4 = desktop.loadComponentFromURL("file://" + ODT, "_blank", 0, ())
+        uno_glue.refresh_bibliography()
+        t4 = doc4.getText().getString()
+        visible4 = t4.replace(core.encode_last("(Smith, 2020)"), "")
+        if visible4.count("(Smith, 2020)") != 1:
+            fail("inline APA citation missing/duplicated after refresh")
+        cfgmod.load = lambda: {"server_url": BASE_URL, "token": token, "style": "nature"}
+        uno_glue.refresh_bibliography()
+        t5 = doc4.getText().getString()
+        if "(Smith, 2020)" in t5:
+            fail("old inline citation survived style switch")
+        nat = srv.render(
+            ["p6-gate-1", "p6-gate-2"], "nature", "text", BASE_URL, token,
+            marks=[["p6-gate-1"], ["p6-gate-2"]],
+        )
+        if not nat.get("superscript"):
+            fail("nature style not flagged superscript")
+        doc4.close(True)
     finally:
         http("DELETE", "/api/references/" + str(id1), None, cookie=cookie, token=token)
         http("DELETE", "/api/references/" + str(id2), None, cookie=cookie, token=token)

@@ -67,6 +67,22 @@ class TestCore(unittest.TestCase):
         self.assertEqual(core.find_markup_spans('plain text'), [])
         self.assertEqual(core.find_markup_spans(None), [])
 
+    def test_replace_inline_idempotent(self):
+        mark = core.encode_mark(['k1'])
+        doc = 'A ' + mark + ' B'
+        once = core.replace_inline(doc, ['(K1, 2020)'])
+        self.assertEqual(
+            once,
+            'A ' + mark + '(K1, 2020)' + core.encode_last('(K1, 2020)') + ' B',
+        )
+        twice = core.replace_inline(once, ['[1]'])
+        self.assertEqual(
+            twice, 'A ' + mark + '[1]' + core.encode_last('[1]') + ' B'
+        )
+        # hand-added mark without envelope gets one appended
+        fresh = core.replace_inline('A ' + mark, ['(X)'])
+        self.assertIn('A ' + mark + '(X)' + core.encode_last('(X)'), fresh)
+
 
 if __name__ == '__main__':
     unittest.main()

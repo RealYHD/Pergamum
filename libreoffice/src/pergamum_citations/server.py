@@ -34,9 +34,11 @@ def _request(method, url, token, data=None, timeout=DEFAULT_TIMEOUT):
         raise ServerUnreachableError("Could not reach server: {}".format(e))
 
 
-def render(keys, style, fmt, base_url, token):
-    return _request("POST", base_url.rstrip("/") + "/api/csl/render", token,
-                    {"keys": list(keys), "style": style, "format": fmt})
+def render(keys, style, fmt, base_url, token, marks=None):
+    payload = {"keys": list(keys), "style": style, "format": fmt}
+    if marks is not None:
+        payload["marks"] = [list(group) for group in marks]
+    return _request("POST", base_url.rstrip("/") + "/api/csl/render", token, payload)
 
 
 def search_refs(query, base_url, token):

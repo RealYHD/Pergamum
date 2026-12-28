@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseAuthor, toCslItem } from './csl/to-csl-json.js';
 import { renderCitations } from './csl/engine.js';
-import { listStyles, readStyle } from './csl/styles.js';
+import { listStyles, readStyle, styleUsesSuperscript } from './csl/styles.js';
 
 const FIXTURES = [
 	{
@@ -96,5 +96,23 @@ describe('citation rendering (phase 5 gate)', () => {
 		expect(result.citations).toHaveLength(2);
 		expect(result.citations[0]).toContain('2017');
 		expect(result.citations[1]).toContain('1999');
+	});
+
+	it('combines multiple keys of one mark into a single citation', async () => {
+		const result = await renderCitations([...FIXTURES], mustStyle('apa'), 'text', [['a1', 'b1']]);
+		expect(result.citations).toHaveLength(1);
+		expect(result.citations[0]).toContain('2017');
+		expect(result.citations[0]).toContain('1999');
+	});
+
+	it('numbers numeric-style clusters in document order', async () => {
+		const result = await renderCitations([...FIXTURES], mustStyle('nature'), 'text', [['a1'], ['b1']]);
+		expect(result.citations).toEqual(['1', '2']);
+	});
+
+	it('flags superscript styles and lists nature', () => {
+		expect(styleUsesSuperscript('nature')).toBe(true);
+		expect(styleUsesSuperscript('apa')).toBe(false);
+		expect(listStyles().map((s) => s.id)).toContain('nature');
 	});
 });

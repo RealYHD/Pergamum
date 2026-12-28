@@ -33,3 +33,10 @@ export function readStyle(id: string): string | null {
 		return null;
 	}
 }
+
+/** Styles whose in-text citation renders as raised superscript numerals. */
+const SUPERSCRIPT_STYLES = new Set(['nature']);
+
+export function styleUsesSuperscript(id: string): boolean {
+	return SUPERSCRIPT_STYLES.has(id);
+}

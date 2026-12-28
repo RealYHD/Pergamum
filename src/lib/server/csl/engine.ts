@@ -19,12 +19,8 @@ export class EngineMissingError extends Error {
 
 interface CiteprocEngine {
 	updateItems(ids: string[]): void;
-	previewCitationCluster(
-		cluster: unknown,
-		citationsPre: unknown[],
-		citationsPost: unknown[],
-		format: string
-	): string;
+	setOutputFormat(format: string): void;
+	appendCitationCluster(cluster: unknown): unknown;
 	makeBibliography(): [unknown, string[]];
 }
 
@@ -45,6 +41,12 @@ async function loadCiteproc(): Promise<CiteprocModule> {
 }
 
 export type RenderFormat = 'html' | 'text';
+
+function citationText(out: unknown): string {
+	const first = Array.isArray(out) ? (out[0] as unknown) : undefined;
+	const parts = Array.isArray(first) ? (first[1] as unknown) : undefined;
+	return typeof parts === 'string' ? parts : '';
+}
 
 export interface RenderResult {
 	citations: string[];
@@ -71,14 +73,16 @@ export async function renderCitations(
 		retrieveStyle: () => styleXml
 	};
 	const engine = new CSL.Engine(sys, styleXml, 'en-US');
+	engine.setOutputFormat(format);
 	engine.updateItems(items.map((item) => item.id));
 	const citations = clusters.map((cluster) =>
-		engine.previewCitationCluster(
-			{ citationItems: cluster.map((id) => ({ id })), properties: {} },
-			[],
-			[],
-			format
-		)
+		// appendCitationCluster (not preview*) so numeric styles number
+		// clusters in document order against a shared registry. Return shape:
+		// [[citationIndex, text, hash], ...].
+		citationText(engine.appendCitationCluster({
+			citationItems: cluster.map((id) => ({ id })),
+			properties: {}
+		}))
 	);
 	const [, entries] = engine.makeBibliography();
 	const out = (value: string): string =>

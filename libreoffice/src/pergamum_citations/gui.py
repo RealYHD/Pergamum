@@ -9,7 +9,7 @@ so no Basic shim or UNO job service is involved in the GUI path.
 
 from pergamum_citations import config, uno_glue
 
-STYLES = ("apa", "ieee", "mla")
+STYLES = ("apa", "ieee", "mla", "nature")
 
 
 def _tk_root():
