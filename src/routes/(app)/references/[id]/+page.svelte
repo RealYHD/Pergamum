@@ -60,7 +60,7 @@
 	<CollectionMembership collections={data.collections} referenceId={ref.id} />
 	<AttachmentPanel referenceId={ref.id} />
 
-	<div class="flex gap-2">
+	<div class="flex flex-wrap gap-2">
 		<Button data-testid="editor-save" onclick={save}>Save</Button>
 		<Button variant="destructive" data-testid="editor-delete" onclick={del}>Delete</Button>
 	</div>

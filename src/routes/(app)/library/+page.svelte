@@ -129,8 +129,8 @@
 	}
 </script>
 
-<div class="flex gap-4 p-4">
-	<aside class="w-64">
+<div class="flex flex-col gap-4 p-4 md:flex-row">
+	<aside class="w-full md:w-64">
 		<h2 class="mb-2 font-bold">Collections</h2>
 		<input
 			data-testid="collection-create-input"
@@ -240,44 +240,46 @@
 			{/if}
 		</div>
 
-		<table class="w-full text-sm">
-			<thead>
-				<tr class="border-b text-left text-muted-foreground">
-					<th class="px-2 py-2 font-medium">Key</th>
-					<th class="px-2 py-2 font-medium">Title</th>
-					<th class="px-2 py-2 font-medium">Authors</th>
-					<th class="px-2 py-2 font-medium">Year</th>
-					<th class="px-2 py-2 font-medium">Journal</th>
-					<th class="px-2 py-2 font-medium">Tags</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each references as r (r.id)}
-					<tr data-testid="reference-row" data-id={r.id} class="border-b hover:bg-muted/40">
-						<td class="px-2 py-2 align-top">
-							<a href={`/references/${r.id}`} class="font-mono text-xs hover:underline">
-								{r.citationKey}
-							</a>
-						</td>
-						<td class="px-2 py-2 align-top">{r.title}</td>
-						<td class="px-2 py-2 align-top">{(r.authors ?? []).join(', ')}</td>
-						<td class="px-2 py-2 align-top">{r.year ?? ''}</td>
-						<td class="px-2 py-2 align-top">{r.journal ?? ''}</td>
-						<td class="px-2 py-2 align-top">
-							{#each r.tags ?? [] as t (t.id)}
-								<span class="mr-1 rounded border px-1 text-xs">{t.name}</span>
-							{/each}
-						</td>
+		<div class="overflow-x-auto">
+			<table class="w-full text-sm">
+				<thead>
+					<tr class="border-b text-left text-muted-foreground">
+						<th class="px-2 py-2 font-medium">Key</th>
+						<th class="px-2 py-2 font-medium">Title</th>
+						<th class="px-2 py-2 font-medium">Authors</th>
+						<th class="px-2 py-2 font-medium">Year</th>
+						<th class="px-2 py-2 font-medium">Journal</th>
+						<th class="px-2 py-2 font-medium">Tags</th>
 					</tr>
-				{:else}
-					<tr>
-						<td colspan="6" class="px-2 py-6 text-center text-muted-foreground">
-							No references yet — capture a DOI above or import a bibliography.
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each references as r (r.id)}
+						<tr data-testid="reference-row" data-id={r.id} class="border-b hover:bg-muted/40">
+							<td class="px-2 py-2 align-top">
+								<a href={`/references/${r.id}`} class="font-mono text-xs hover:underline">
+									{r.citationKey}
+								</a>
+							</td>
+							<td class="px-2 py-2 align-top">{r.title}</td>
+							<td class="px-2 py-2 align-top">{(r.authors ?? []).join(', ')}</td>
+							<td class="px-2 py-2 align-top">{r.year ?? ''}</td>
+							<td class="px-2 py-2 align-top">{r.journal ?? ''}</td>
+							<td class="px-2 py-2 align-top">
+								{#each r.tags ?? [] as t (t.id)}
+									<span class="mr-1 rounded border px-1 text-xs">{t.name}</span>
+								{/each}
+							</td>
+						</tr>
+					{:else}
+						<tr>
+							<td colspan="6" class="px-2 py-6 text-center text-muted-foreground">
+								No references yet — capture a DOI above or import a bibliography.
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 
 		<div class="mt-4 rounded-lg border p-4">
 			<h2 class="mb-2 font-bold">Import/Export</h2>

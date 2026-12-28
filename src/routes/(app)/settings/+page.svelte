@@ -52,7 +52,7 @@
 			Tokens authenticate the browser extension and, later, the LibreOffice extension. The plaintext
 			is shown once at creation; only a hash is stored server-side.
 		</p>
-		<div class="flex gap-2">
+		<div class="flex flex-wrap gap-2">
 			<input
 				data-testid="settings-token-create-input"
 				bind:value={newName}

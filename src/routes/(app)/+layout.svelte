@@ -25,13 +25,15 @@
 
 <div class="min-h-screen bg-background text-foreground">
 	<header class="border-b">
-		<div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+		<div
+			class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3"
+		>
 			<a href="/library" class="text-lg font-semibold">Pergamum</a>
-			<nav class="flex items-center gap-4 text-sm">
+			<nav class="flex flex-wrap items-center gap-3 text-sm">
 				<a href="/library">Library</a>
 				<a href="/cite">Cite</a>
 				<a href="/settings">Settings</a>
-				<span class="text-muted-foreground">{data.user.email}</span>
+				<span class="max-w-[10rem] truncate text-muted-foreground">{data.user.email}</span>
 				<Button variant="outline" size="sm" onclick={signOut}>Sign out</Button>
 			</nav>
 		</div>
