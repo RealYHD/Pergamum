@@ -121,7 +121,7 @@ def _apply_superscript(text, new_text, superscript):
     for i, m in enumerate(marks):
         while li < len(lasts) and lasts[li].start() < m.end():
             li += 1
-        if li >= len(lasts) or lasts[li].start() > m.end():
+        if li >= len(lasts):
             continue
         start, end = m.end(), lasts[li].start()
         li += 1
