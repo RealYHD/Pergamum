@@ -44,17 +44,23 @@
 		busy = true;
 		error = null;
 		try {
-			// The generic-OAuth client plugin is absent in this better-auth
-			// version; the base client only exposes oauth2 when the server
-			// plugin is reachable. Guard so the button degrades honestly.
-			const signIn = authClient.signIn as unknown as {
-				oauth2?: (opts: { provider: string; callbackURL: string }) => Promise<unknown>;
-			};
-			if (typeof signIn.oauth2 !== 'function') {
-				error = 'OIDC sign-in is not configured on this client';
+			// better-auth 1.x: the base client's signIn.oauth2 posts to
+			// /sign-in/oauth2, but the genericOAuth server plugin only registers
+			// the core /sign-in/social endpoint (verified against the live pod:
+			// the oauth2 route 404s). Call the real endpoint and follow the
+			// returned authorize URL ourselves; the server sets the state/PKCE
+			// cookies on that response.
+			const res = await fetch('/api/auth/sign-in/social', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ provider: 'keycloak', callbackURL: '/library' })
+			});
+			const data = (await res.json()) as { url?: string; message?: string };
+			if (!res.ok || !data.url) {
+				error = data.message ?? `OIDC sign-in failed (${res.status})`;
 				return;
 			}
-			await signIn.oauth2({ provider: 'keycloak', callbackURL: '/library' });
+			window.location.assign(data.url);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'OIDC sign-in failed';
 		} finally {
