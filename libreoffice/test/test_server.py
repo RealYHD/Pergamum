@@ -21,6 +21,31 @@ class TestServer(unittest.TestCase):
             out = server.render(['k1'], 'apa', 'html', 'http://localhost:5173', 'tok')
         self.assertIsInstance(out, dict)
 
+    def test_render_marks_payload(self):
+        captured = {}
+
+        def fake_urlopen(req, *a, **k):
+            captured['data'] = req.data
+            resp = MagicMock()
+            resp.read.return_value = b'{"ok": true}'
+            resp.__enter__ = lambda s: s
+            resp.__exit__ = lambda s, *a: False
+            return resp
+
+        with patch('urllib.request.urlopen', side_effect=fake_urlopen):
+            server.render(
+                ['k1', 'k2'], 'nature', 'text', 'http://localhost:5173', 'tok',
+                marks=[['k1'], ['k2']],
+            )
+        import json
+        payload = json.loads(captured['data'])
+        self.assertEqual(payload['marks'], [['k1'], ['k2']])
+
+        with patch('urllib.request.urlopen', side_effect=fake_urlopen):
+            server.render(['k1'], 'apa', 'text', 'http://localhost:5173', 'tok')
+        payload = json.loads(captured['data'])
+        self.assertNotIn('marks', payload)
+
     def test_search_refs_payload(self):
         with self._patch_transport():
             out = server.search_refs('foo', 'http://localhost:5173', 'tok')
