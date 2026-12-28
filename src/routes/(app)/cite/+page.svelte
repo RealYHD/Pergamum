@@ -50,7 +50,11 @@
 
 	<label class="block text-sm">
 		Style
-		<select data-testid="cite-style" bind:value={style} class="ml-2 border px-2 py-1">
+		<select
+			data-testid="cite-style"
+			bind:value={style}
+			class="mt-1 block w-full border px-2 py-1 sm:mt-0 sm:ml-2 sm:inline-block sm:w-auto"
+		>
 			{#each data.styles as s (s.id)}
 				<option value={s.id}>{s.title} ({s.id})</option>
 			{/each}
