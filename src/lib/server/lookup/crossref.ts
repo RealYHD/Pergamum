@@ -67,9 +67,7 @@ export async function fetchCrossref(
 	const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}${query}`;
 	const res = await fetch(url, {
 		headers: {
-			'User-Agent': mailto
-				? `Pergamum/1.0 (mailto:${mailto})`
-				: 'Pergamum/1.0'
+			'User-Agent': mailto ? `Pergamum/1.0 (mailto:${mailto})` : 'Pergamum/1.0'
 		}
 	});
 	if (!res.ok) throw new Error(`crossref ${res.status}`);
