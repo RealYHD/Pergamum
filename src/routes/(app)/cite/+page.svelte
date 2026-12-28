@@ -58,10 +58,7 @@
 
 	<div class="grid gap-1.5 text-sm">
 		<span class="font-medium">Style</span>
-		<Select
-			value={style as unknown as string[]}
-			onValueChange={(v: string | string[]) => (style = String(v))}
-		>
+		<Select type="single" value={style} onValueChange={(v: string) => (style = v)}>
 			<SelectTrigger data-testid="cite-style" class="w-full sm:w-72">
 				<SelectValue placeholder="Style" />
 			</SelectTrigger>

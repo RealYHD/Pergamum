@@ -303,8 +303,9 @@
 			<CardContent>
 				<div class="mb-2 flex flex-wrap items-center gap-2">
 					<Select
-						value={importFormat as unknown as string[]}
-						onValueChange={(v: string | string[]) => (importFormat = String(v) as 'bibtex' | 'ris')}
+						type="single"
+						value={importFormat}
+						onValueChange={(v: string) => (importFormat = v as 'bibtex' | 'ris')}
 					>
 						<SelectTrigger data-testid="import-format" class="w-28">
 							<SelectValue placeholder="Format" />
