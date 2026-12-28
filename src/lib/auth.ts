@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { building } from '$app/env';
 import { genericOAuth } from 'better-auth/plugins';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
@@ -23,8 +24,9 @@ export function isSignupClosed(): boolean {
 }
 
 // Security audit 2026-12-28: never boot production with the dev-fallback
-// secret, and close email/password sign-in once OIDC is the production path.
-if (process.env.NODE_ENV === 'production' && !process.env.BETTER_AUTH_SECRET) {
+// secret, and close email/password sign-up once OIDC is the production path.
+// `building` skips the check during vite build (prerender evaluates modules).
+if (!building && process.env.NODE_ENV === 'production' && !process.env.BETTER_AUTH_SECRET) {
 	throw new Error('BETTER_AUTH_SECRET must be set in production (refusing dev fallback)');
 }
 
