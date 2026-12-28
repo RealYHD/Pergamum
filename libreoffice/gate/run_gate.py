@@ -212,6 +212,23 @@ def main():
         )
         if not nat.get("superscript"):
             fail("nature style not flagged superscript")
+
+        # Bibliography placement: move the block mid-document, then confirm
+        # a refresh re-anchors at the marker instead of appending at end.
+        uno_glue.insert_bibliography("apa", at=5)
+        t6 = doc4.getText().getString()
+        span6 = core.find_bibliography_span(t6)
+        if span6 is None or span6[0] != 5:
+            fail(
+                "bibliography block not placed at offset 5 (span=%s)" % (span6,)
+            )
+        uno_glue.refresh_bibliography()
+        t7 = doc4.getText().getString()
+        span7 = core.find_bibliography_span(t7)
+        if span7 is None or span7[0] != 5:
+            fail("refresh moved the bibliography block (span=%s)" % (span7,))
+        if "Gate Title One" not in t7:
+            fail("bibliography entries missing after placed refresh")
         doc4.close(True)
     finally:
         http("DELETE", "/api/references/" + str(id1), None, cookie=cookie, token=token)

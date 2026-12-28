@@ -113,6 +113,49 @@ def refresh_bibliography(style=None):
     return style
 
 
+def insert_bibliography(style=None, at=None):
+    """Place (or move) the bibliography block at the view cursor.
+
+    Zotero-style placement: render the entries from the document's marks,
+    delete any existing block wherever it sits, insert the fresh block at
+    the cursor, and hide the new markup. Refreshes keep this position
+    because replace_bibliography re-anchors at the marker. `at` pins the
+    insertion to a character offset (headless gate; the GUI passes None).
+    """
+    doc = get_document()
+    text = doc.getText()
+    style = style or get_style()
+    old = text.getString()
+    spans = core.find_mark_spans(old)
+    base_url, token = _settings()
+    rendered = server.render(
+        [key for _, _, keys in spans for key in keys],
+        style, "text", base_url, token,
+        marks=[keys for _, _, keys in spans],
+    )
+    entries = rendered.get("bibliography") or []
+    block = "\n".join(core.build_bibliography(entries))
+    span = core.find_bibliography_span(old)
+    if span is not None:
+        cursor = text.createTextCursor()
+        cursor.gotoStart(False)
+        cursor.goRight(span[0], False)
+        cursor.goRight(span[1] - span[0], True)
+        text.insertString(cursor, "", True)
+    try:
+        if at is None:
+            cursor = doc.getCurrentController().getViewCursor()
+        else:
+            cursor = text.createTextCursor()
+            cursor.gotoStart(False)
+            cursor.goRight(int(at), False)
+    except Exception:
+        cursor = _cursor_at_end(doc)[1]
+    text.insertString(cursor, block + "\n", False)
+    _hide_spans(text, text.getString())
+    return True
+
+
 def _apply_superscript(text, new_text, superscript):
     """Raise (or un-raise) the visible inline citation after each mark."""
     marks = list(core.MARK_SPAN_RE.finditer(new_text))

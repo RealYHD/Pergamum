@@ -28,6 +28,8 @@ def find_marks(text):
 
 MARK_SPAN_RE = re.compile(r"\[" + MARK_PREFIX + r"(.*?)" + MARK_SUFFIX + r"\]")
 MARKER_SPAN_RE = re.compile(re.escape("<!-- {} -->".format(BIB_MARKER)))
+BIB_START_MARKER = "<!-- PERGAMUM-BIBLIOGRAPHY-START -->"
+BIB_START_SPAN_RE = re.compile(re.escape(BIB_START_MARKER))
 LAST_PREFIX = "PERGAMUM-LAST:"
 LAST_SPAN_RE = re.compile(r"\[" + LAST_PREFIX + r"(.*?)" + MARK_SUFFIX + r"\]")
 
@@ -38,7 +40,7 @@ def find_markup_spans(text):
     formatting."""
     spans = []
     text = text or ""
-    for regex in (MARK_SPAN_RE, LAST_SPAN_RE, MARKER_SPAN_RE):
+    for regex in (MARK_SPAN_RE, LAST_SPAN_RE, MARKER_SPAN_RE, BIB_START_SPAN_RE):
         for m in regex.finditer(text):
             spans.append((m.start(), m.end()))
     return spans
@@ -100,8 +102,12 @@ def encode_bibliography_marker():
     return "<!-- {} -->".format(BIB_MARKER)
 
 
+def encode_bibliography_start():
+    return BIB_START_MARKER
+
+
 def build_bibliography(entries, heading="References"):
-    lines = [heading, ""]
+    lines = [encode_bibliography_start(), heading, ""]
     for e in entries:
         lines.append(e)
     lines.append("")
@@ -109,20 +115,38 @@ def build_bibliography(entries, heading="References"):
     return lines
 
 
+def find_bibliography_span(text, heading="References"):
+    """(start, end) offsets of the bibliography block, or None.
+
+    Structural when the document carries the start marker (any block refresh
+    has written); otherwise falls back to the legacy heading/newline
+    heuristic for documents written before start markers existed. The end is
+    always the hidden end marker, so a renamed heading never breaks either
+    path.
+    """
+    text = text or ""
+    end_m = MARKER_SPAN_RE.search(text)
+    if not end_m:
+        return None
+    start_m = BIB_START_SPAN_RE.search(text, 0, end_m.start())
+    if start_m:
+        return (start_m.start(), end_m.end())
+    start = text.rfind(heading + "\n", 0, end_m.start())
+    if start == -1:
+        start = text.rfind("\n", 0, end_m.start())
+        start = start + 1 if start != -1 else 0
+    return (start, end_m.end())
+
+
 def replace_bibliography(text, entries, heading="References"):
-    """Replace the existing bibliography block (heading line .. marker line).
+    """Replace the existing bibliography block (start marker .. end marker).
 
     Appends a new block at the end when the document has no marker yet.
     Returns the full new document text.
     """
     block = "\n".join(build_bibliography(entries, heading))
-    marker = encode_bibliography_marker()
-    marker_pos = (text or "").find(marker)
-    if marker_pos == -1:
+    span = find_bibliography_span(text, heading)
+    if span is None:
         return (text or "") + ("\n" if text else "") + block + "\n"
-    start = (text or "").rfind(heading + "\n", 0, marker_pos)
-    if start == -1:
-        start = (text or "").rfind("\n", 0, marker_pos)
-        start = start + 1 if start != -1 else 0
-    end = marker_pos + len(marker)
-    return text[:start] + block + "\n" + text[end:]
+    start, end = span
+    return (text or "")[:start] + block + "\n" + (text or "")[end:]

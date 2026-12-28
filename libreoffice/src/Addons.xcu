@@ -29,6 +29,17 @@
               <value xml:lang="en">Refresh bibliography</value>
             </prop>
           </node>
+          <node oor:name="insertbib" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string">
+              <value>service:org.pergamum.citations.Job?pergamumInsertBib</value>
+            </prop>
+            <prop oor:name="Target" oor:type="xs:string">
+              <value>_self</value>
+            </prop>
+            <prop oor:name="Title" oor:type="xs:string">
+              <value xml:lang="en">Insert bibliography here...</value>
+            </prop>
+          </node>
           <node oor:name="style" oor:op="replace">
             <prop oor:name="URL" oor:type="xs:string">
               <value>service:org.pergamum.citations.Job?pergamumStyleCycle</value>
@@ -87,6 +98,20 @@
           </prop>
           <prop oor:name="Title">
             <value xml:lang="en">Refresh Pergamum bibliography</value>
+          </prop>
+          <prop oor:name="Target" oor:type="xs:string">
+            <value>_self</value>
+          </prop>
+          <prop oor:name="Context" oor:type="xs:string">
+            <value>com.sun.star.text.TextDocument</value>
+          </prop>
+        </node>
+        <node oor:name="insertbib" oor:op="replace">
+          <prop oor:name="URL">
+            <value>service:org.pergamum.citations.Job?pergamumInsertBib</value>
+          </prop>
+          <prop oor:name="Title">
+            <value xml:lang="en">Insert Pergamum bibliography</value>
           </prop>
           <prop oor:name="Target" oor:type="xs:string">
             <value>_self</value>

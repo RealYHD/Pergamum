@@ -77,6 +77,15 @@ def pergamum_insert():
     return uno_glue.insert_citation(keys)
 
 
+def pergamum_insert_bib():
+    """Menu/toolbar: place (or move) the bibliography block at the cursor."""
+    try:
+        return uno_glue.insert_bibliography()
+    except Exception as exc:
+        _fail(exc)
+        return False
+
+
 def pergamum_settings():
     """Menu: edit server URL, API token and style; save to config."""
     from tkinter import messagebox, simpledialog

@@ -83,6 +83,31 @@ class TestCore(unittest.TestCase):
         fresh = core.replace_inline('A ' + mark, ['(X)'])
         self.assertIn('A ' + mark + '(X)' + core.encode_last('(X)'), fresh)
 
+    def test_find_bibliography_span_structural_ignores_heading_edits(self):
+        block = "\n".join(
+            core.build_bibliography(['Entry A (2020).'], heading='Bibliography')
+        )
+        text = 'Body text.\n' + block
+        span = core.find_bibliography_span(text, 'References')
+        self.assertIsNotNone(span)
+        self.assertEqual(text[span[0]:span[1]], block)
+
+    def test_find_bibliography_span_legacy_and_renamed_heading(self):
+        marker = core.encode_bibliography_marker()
+        legacy = 'Body\nReferences\nEntry A\n\n' + marker
+        span = core.find_bibliography_span(legacy)
+        self.assertEqual(legacy[span[0]:span[0] + 10], 'References')
+        self.assertEqual(span[1], len(legacy))
+        # Renamed headings predate start markers: the legacy fallback can
+        # only see the newline boundary (documented limitation; the
+        # structural path above covers every block a refresh has written).
+        renamed = 'Body\nWorks Cited\nEntry A\n\n' + marker
+        span = core.find_bibliography_span(renamed)
+        self.assertEqual(renamed[span[0]:span[1]], marker)
+
+    def test_find_bibliography_span_none_without_marker(self):
+        self.assertIsNone(core.find_bibliography_span('no block here'))
+
 
 if __name__ == '__main__':
     unittest.main()

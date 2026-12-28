@@ -50,6 +50,8 @@ class PergamumJob(unohelper.Base, XJobExecutor):
             return uno_glue.insert_citation(keys)
         if action == "refresh":
             return uno_glue.refresh_bibliography(actions.get("Style"))
+        if action == "insertbib":
+            return uno_glue.insert_bibliography(actions.get("Style"))
         if action == "style":
             uno_glue.set_style(str(actions.get("Style", "apa")))
             return True
@@ -78,6 +80,8 @@ class PergamumJob(unohelper.Base, XJobExecutor):
             return gui.pergamum_settings()
         if action == "pergamumSearch":
             return gui.pergamum_search()
+        if action == "pergamumInsertBib":
+            return gui.pergamum_insert_bib()
         return gui.pergamum_status()
 
 

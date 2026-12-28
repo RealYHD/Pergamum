@@ -83,5 +83,83 @@ class GlueFormattingTests(unittest.TestCase):
         self.assertTrue(all(value for _, _, value in text.recorder))
 
 
+class InsertBibText:
+    """Minimal XText fake: string storage + cursor insert/delete."""
+
+    def __init__(self, s):
+        self.s = s
+        self.recorder = []
+
+    def getString(self):
+        return self.s
+
+    def createTextCursor(self):
+        return InsertBibCursor(self)
+
+    def insertString(self, cursor, s, replace):
+        if replace:
+            start, end = cursor.sel
+            self.s = self.s[:start] + s + self.s[end:]
+        else:
+            self.s = self.s[:cursor.pos] + s + self.s[cursor.pos:]
+
+
+class InsertBibCursor:
+    def __init__(self, text, pos=0):
+        self._t = text
+        self.pos = pos
+        self.sel = None
+
+    def gotoStart(self, absorb):
+        self.pos = 0
+
+    def goRight(self, n, select):
+        if select:
+            self.sel = (self.pos, self.pos + n)
+        self.pos += n
+
+    def setPropertyValue(self, name, value):
+        self._t.recorder.append((self.sel, name, value))
+
+
+class InsertBibDoc:
+    def __init__(self, text, cursor_pos):
+        self._t = text
+        self._vc = types.SimpleNamespace(pos=cursor_pos)
+
+    def getText(self):
+        return self._t
+
+    def getCurrentController(self):
+        return types.SimpleNamespace(getViewCursor=lambda: self._vc)
+
+
+class BibliographyPlacementTests(unittest.TestCase):
+    def test_insert_bibliography_moves_block_to_cursor(self):
+        from unittest import mock
+
+        from pergamum_citations import uno_glue
+
+        mark = core.encode_mark(['k1'])
+        block = "\n".join(core.build_bibliography(['E1']))
+        old = 'A ' + mark + ' B\n' + block
+        text = InsertBibText(old)
+        doc = InsertBibDoc(text, cursor_pos=2)
+        with mock.patch.object(uno_glue, 'get_document', return_value=doc), \
+                mock.patch.object(uno_glue, 'get_style', return_value='apa'), \
+                mock.patch.object(uno_glue, '_settings',
+                                  return_value=('http://u', 't')), \
+                mock.patch.object(uno_glue.server, 'render',
+                                  return_value={'bibliography': ['E1']}):
+            self.assertTrue(uno_glue.insert_bibliography())
+        self.assertTrue(text.s.startswith('A ' + block + '\n'))
+        self.assertNotIn(block + '\n', text.s[len('A ' + block) + 1:])
+        # hidden markup re-applied over the new placement
+        self.assertTrue(
+            any(sel and name == 'CharHidden' and value
+                for sel, name, value in text.recorder)
+        )
+
+
 if __name__ == '__main__':
     unittest.main()
