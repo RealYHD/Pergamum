@@ -5,7 +5,8 @@
  * CSL-JSON (content negotiation's csl+json is mislabeled — verified), so
  * the mapping here is hand-written. Polite-pool etiquette: mailto param +
  * descriptive User-Agent; the contact address comes from
- * PERGAMUM_CONTACT_EMAIL (route layer) with a placeholder default.
+ * PERGAMUM_CONTACT_EMAIL (route layer) and is omitted entirely when
+ * unconfigured — never a fabricated placeholder address.
  */
 import type { ReferenceInput } from '../services/references.js';
 
@@ -61,10 +62,15 @@ export async function fetchCrossref(
 	doi: string,
 	contact?: string
 ): Promise<Partial<ReferenceInput>> {
-	const mailto = contact ?? 'pergamum@example.com';
-	const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}?mailto=${encodeURIComponent(mailto)}`;
+	const mailto = (contact ?? '').trim();
+	const query = mailto ? `?mailto=${encodeURIComponent(mailto)}` : '';
+	const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}${query}`;
 	const res = await fetch(url, {
-		headers: { 'User-Agent': `Pergamum/1.0 (mailto:${mailto})` }
+		headers: {
+			'User-Agent': mailto
+				? `Pergamum/1.0 (mailto:${mailto})`
+				: 'Pergamum/1.0'
+		}
 	});
 	if (!res.ok) throw new Error(`crossref ${res.status}`);
 	const json = (await res.json()) as { message: unknown };
