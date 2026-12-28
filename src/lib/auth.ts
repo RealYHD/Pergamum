@@ -14,6 +14,14 @@ const oidcClientId = process.env.OIDC_CLIENT_ID;
 const oidcClientSecret = process.env.OIDC_CLIENT_SECRET;
 const oidcConfigured = Boolean(oidcIssuer && oidcClientId && oidcClientSecret);
 
+/**
+ * Public sign-up is closed once OIDC is configured (single-user product);
+ * PERGAMUM_ALLOW_SIGNUP=true reopens it (e.g. migration windows).
+ */
+export function isSignupClosed(): boolean {
+	return oidcConfigured && process.env.PERGAMUM_ALLOW_SIGNUP !== 'true';
+}
+
 // Security audit 2026-12-28: never boot production with the dev-fallback
 // secret, and close email/password sign-in once OIDC is the production path.
 if (process.env.NODE_ENV === 'production' && !process.env.BETTER_AUTH_SECRET) {
@@ -24,9 +32,10 @@ export const auth = betterAuth({
 	baseURL: process.env.PERGAMUM_BASE_URL ?? 'http://localhost:5173',
 	secret: process.env.BETTER_AUTH_SECRET ?? 'insecure-dev-secret-change-me',
 	database: drizzleAdapter(db, { provider: 'pg', schema }),
-	// Dev fallback sign-in; OIDC is the production path (single-user for now).
-	// With OIDC configured the password path is closed entirely (no open sign-up).
-	emailAndPassword: { enabled: !oidcConfigured },
+	// Password sign-in stays enabled for existing accounts even when OIDC is
+	// configured; public sign-UP is blocked at the edge (hooks.server.ts) by
+	// isSignupClosed() unless PERGAMUM_ALLOW_SIGNUP=true.
+	emailAndPassword: { enabled: true },
 	plugins: [
 		...(oidcIssuer && oidcClientId && oidcClientSecret
 			? [

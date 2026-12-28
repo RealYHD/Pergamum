@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
+
+	let { data } = $props();
 	import { Button } from '#lib/components/ui/button/index.js';
 	import {
 		Card,
@@ -133,13 +135,15 @@
 					{mode === 'signin' ? 'Sign in' : 'Sign up'}
 				</Button>
 			</form>
-			<Button
-				variant="outline"
-				data-testid="signup-toggle"
-				onclick={() => (mode = mode === 'signin' ? 'signup' : 'signin')}
-			>
-				{mode === 'signin' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
-			</Button>
+			{#if data.allowSignup}
+				<Button
+					variant="outline"
+					data-testid="signup-toggle"
+					onclick={() => (mode = mode === 'signin' ? 'signup' : 'signin')}
+				>
+					{mode === 'signin' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
+				</Button>
+			{/if}
 			<Button variant="outline" data-testid="oidc-button" onclick={signInWithOidc}>
 				Sign in with OIDC
 			</Button>
