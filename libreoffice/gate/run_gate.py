@@ -32,6 +32,7 @@ BASE_URL = "http://localhost:5173"
 PROFILE = "file:///tmp/pergamum-gate-profile"
 ODT = "/tmp/pergamum-gate.odt"
 SOFFICE = "/usr/bin/soffice"
+OXT = os.path.abspath(os.path.join(HERE, "..", "dist", "pergamum-citations.oxt"))
 
 
 def fail(msg):
@@ -64,6 +65,12 @@ def main():
     subprocess.run(["rm", "-rf", "/tmp/pergamum-gate-profile"], check=False)
     if os.path.exists(ODT):
         os.remove(ODT)
+    if not os.path.exists(OXT):
+        fail("missing packaged extension: " + OXT)
+    subprocess.run(
+        ["unopkg", "add", "-env:UserInstallation=" + PROFILE, OXT],
+        check=False,
+    )
     proc = subprocess.Popen(
         [
             SOFFICE,
@@ -229,6 +236,29 @@ def main():
             fail("refresh moved the bibliography block (span=%s)" % (span7,))
         if "Gate Title One" not in t7:
             fail("bibliography entries missing after placed refresh")
+
+        # Packaged-extension dispatch: the .oxt installed into the gate
+        # profile must answer service URLs through the real job service,
+        # exactly like the menu/toolbar items do.
+        job = ctx.ServiceManager.createInstanceWithContext(
+            "org.pergamum.citations.Job", ctx
+        )
+        job.trigger("pergamumInsertBib")
+        t8 = doc4.getText().getString()
+        span8 = core.find_bibliography_span(t8)
+        if span8 is None or span8[0] == 5:
+            fail(
+                "packaged pergamumInsertBib dispatch did not move the block"
+            )
+        if "Gate Title One" not in t8 and "Vaswani" not in t8:
+            fail(
+                "packaged dispatch produced no bibliography entries; "
+                "span8=%s; head=%r" % (span8, t8[:300])
+            )
+        job.trigger("pergamumRefresh")
+        t9 = doc4.getText().getString()
+        if core.find_bibliography_span(t9) is None:
+            fail("packaged refresh lost the bibliography block")
         doc4.close(True)
     finally:
         http("DELETE", "/api/references/" + str(id1), None, cookie=cookie, token=token)
