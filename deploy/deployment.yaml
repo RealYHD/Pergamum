@@ -17,10 +17,12 @@ spec:
     spec:
       # Pinned so the RWO attachments volume and the backup CronJob co-schedule.
       nodeSelector:
-        kubernetes.io/hostname: realyhd-master1
+        kubernetes.io/hostname: realyhd-shared-42cf4a9b53f47ec5
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: pergamum
-          image: ghcr.io/RealYHD/pergamum:latest
+          image: ghcr.io/realyhd/pergamum:latest
           ports:
             - containerPort: 3000
           env:
