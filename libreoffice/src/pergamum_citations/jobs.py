@@ -76,6 +76,8 @@ class PergamumJob(unohelper.Base, XJobExecutor):
             return gui.pergamum_insert()
         if action == "pergamumSettings":
             return gui.pergamum_settings()
+        if action == "pergamumSearch":
+            return gui.pergamum_search()
         return gui.pergamum_status()
 
 
