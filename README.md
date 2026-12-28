@@ -27,25 +27,25 @@ npm run dev          # http://localhost:5173
 
 `POST /api/mcp` speaks [Streamable HTTP MCP](https://modelcontextprotocol.io) (stateless: one transport per request; `GET`/`DELETE` return 405). Auth is a Pergamum personal access token in the `Authorization` header — accepted raw (Trilium/ETAPI convention) or with a `Bearer ` prefix. Tools wrap the same services as the REST API:
 
-| tool | purpose |
-| ---- | ------- |
-| `search_references` | search the library by key/title/author text |
-| `get_reference` | fetch one reference by citation key |
-| `add_reference` | add a reference (citationKey required) |
-| `list_styles` / `list_collections` | bundled CSL styles / collections |
-| `render_citations` | render keys + bibliography in a CSL style |
+| tool                               | purpose                                     |
+| ---------------------------------- | ------------------------------------------- |
+| `search_references`                | search the library by key/title/author text |
+| `get_reference`                    | fetch one reference by citation key         |
+| `add_reference`                    | add a reference (citationKey required)      |
+| `list_styles` / `list_collections` | bundled CSL styles / collections            |
+| `render_citations`                 | render keys + bibliography in a CSL style   |
 
 Client config example:
 
 ```json
 {
-  "mcpServers": {
-    "pergamum": {
-      "type": "http",
-      "url": "https://pergamum.example.com/api/mcp",
-      "headers": { "Authorization": "pgt_..." }
-    }
-  }
+	"mcpServers": {
+		"pergamum": {
+			"type": "http",
+			"url": "https://pergamum.example.com/api/mcp",
+			"headers": { "Authorization": "pgt_..." }
+		}
+	}
 }
 ```
 
