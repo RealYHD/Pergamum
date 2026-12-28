@@ -26,6 +26,21 @@ def find_marks(text):
     return out
 
 
+MARK_SPAN_RE = re.compile(r"\[" + MARK_PREFIX + r".*?" + MARK_SUFFIX + r"\]")
+MARKER_SPAN_RE = re.compile(re.escape("<!-- {} -->".format(BIB_MARKER)))
+
+
+def find_markup_spans(text):
+    """(start, end) offsets of every visible markup span: marks and the
+    bibliography marker. Used to apply hidden-text formatting."""
+    spans = []
+    text = text or ""
+    for regex in (MARK_SPAN_RE, MARKER_SPAN_RE):
+        for m in regex.finditer(text):
+            spans.append((m.start(), m.end()))
+    return spans
+
+
 def encode_bibliography_marker():
     return "<!-- {} -->".format(BIB_MARKER)
 

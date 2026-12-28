@@ -49,16 +49,28 @@ def _cursor_at_end(doc):
     return text, cursor
 
 
+def _hide_range(text, cursor, length):
+    """Make the `length` chars at the (collapsed) cursor invisible."""
+    try:
+        select = text.createTextCursorByRange(cursor.getStart())
+        select.goRight(length, True)
+        select.setPropertyValue("CharHidden", True)
+    except Exception:
+        pass  # hidden formatting is cosmetic; never fail the operation
+
+
 def insert_citation(keys):
     """Insert an encoded citation mark at the view cursor (or end of doc)."""
     doc = get_document()
     text = doc.getText()
+    mark = core.encode_mark(list(keys))
     try:
         cursor = doc.getCurrentController().getViewCursor()
-        text.insertString(cursor, core.encode_mark(list(keys)), False)
+        text.insertString(cursor, mark, False)
     except Exception:
         _text, cursor = _cursor_at_end(doc)
-        text.insertString(cursor, core.encode_mark(list(keys)), False)
+        text.insertString(cursor, mark, False)
+    _hide_range(text, cursor, len(mark))
     return True
 
 
@@ -89,7 +101,20 @@ def refresh_bibliography(style=None):
         cursor.gotoStart(False)
         cursor.goRight(len(text.getString()), True)
         text.insertString(cursor, new_text, True)
+        _hide_spans(text, new_text)
     return style
+
+
+def _hide_spans(text, new_text):
+    for start, end in core.find_markup_spans(new_text):
+        cursor = text.createTextCursor()
+        cursor.gotoStart(False)
+        cursor.goRight(start, False)
+        cursor.goRight(end - start, True)
+        try:
+            cursor.setPropertyValue("CharHidden", True)
+        except Exception:
+            pass  # cosmetic only
 
 
 def status():

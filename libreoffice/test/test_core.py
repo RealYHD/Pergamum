@@ -53,6 +53,20 @@ class TestCore(unittest.TestCase):
         self.assertEqual(second.count(core.encode_bibliography_marker()), 1)
         self.assertTrue(core.find_marks(second))
 
+    def test_find_markup_spans_covers_marks_and_marker(self):
+        mark = core.encode_mark(['k1', 'k2'])
+        text = 'Body ' + mark + ' mid.\n' + core.encode_bibliography_marker() + '\n'
+        spans = core.find_markup_spans(text)
+        self.assertEqual(len(spans), 2)
+        self.assertEqual(text[spans[0][0]:spans[0][1]], mark)
+        self.assertEqual(
+            text[spans[1][0]:spans[1][1]], core.encode_bibliography_marker()
+        )
+
+    def test_find_markup_spans_empty(self):
+        self.assertEqual(core.find_markup_spans('plain text'), [])
+        self.assertEqual(core.find_markup_spans(None), [])
+
 
 if __name__ == '__main__':
     unittest.main()
