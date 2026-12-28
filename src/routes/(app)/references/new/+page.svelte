@@ -7,23 +7,16 @@
 	import ReferenceForm from '#lib/components/editor/reference-form.svelte';
 
 	let { data }: PageProps = $props();
-	let value = $state<ReferenceInput>({ citationKey: '', tagIds: [] });
-	let formValue = $state(value);
+	let value = $state<ReferenceInput>({ citationKey: '', tagIds: [], authors: [], extra: {} });
 
 	async function save() {
-		await api.createReference(formValue);
+		await api.createReference(value);
 		await goto('/library');
 	}
 </script>
 
 <div class="max-w-5xl">
-	<ReferenceForm
-		tags={data.tags}
-		{value}
-		onChange={(v: ReferenceInput) => {
-			formValue = v;
-		}}
-	/>
+	<ReferenceForm tags={data.tags} {value} />
 
 	<div class="px-6 pb-6">
 		<Button data-testid="editor-save" onclick={save}>Save</Button>
