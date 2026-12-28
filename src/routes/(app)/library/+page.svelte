@@ -4,6 +4,24 @@
 	import type { CollectionSummary, ImportReport, ReferenceSummary, TagSummary } from '#lib/api.js';
 	import * as api from '#lib/api.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import {
+		Select,
+		SelectContent,
+		SelectItem,
+		SelectTrigger,
+		SelectValue
+	} from '#lib/components/ui/select/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
 
 	let { data }: PageProps = $props();
 	let references = $state<ReferenceSummary[]>(data.references);
@@ -23,8 +41,6 @@
 	let importText = $state('');
 	let importReport = $state<ImportReport | null>(null);
 
-	const field =
-		'w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 	const subtle = 'text-sm text-muted-foreground underline-offset-2 hover:underline';
 
 	async function refresh() {
@@ -132,11 +148,11 @@
 <div class="flex flex-col gap-4 p-4 md:flex-row">
 	<aside class="w-full md:w-64">
 		<h2 class="mb-2 font-bold">Collections</h2>
-		<input
+		<Input
 			data-testid="collection-create-input"
 			bind:value={collectionName}
 			placeholder="New collection"
-			class="{field} mb-2"
+			class="mb-2"
 		/>
 		<Button
 			variant="outline"
@@ -169,13 +185,8 @@
 		</ul>
 
 		<h2 class="mt-4 mb-2 font-bold">Tags</h2>
-		<input
-			data-testid="tag-create-input"
-			bind:value={tagName}
-			placeholder="New tag"
-			class="{field} mb-2"
-		/>
-		<input bind:value={tagColor} placeholder="color" class="{field} mb-2" />
+		<Input data-testid="tag-create-input" bind:value={tagName} placeholder="New tag" class="mb-2" />
+		<Input bind:value={tagColor} placeholder="color" class="mb-2" />
 		<Button
 			variant="outline"
 			size="sm"
@@ -203,127 +214,140 @@
 	</aside>
 
 	<main class="flex-1">
-		<input
+		<Input
 			data-testid="search-input"
 			bind:value={search}
 			oninput={onSearchInput}
 			placeholder="Search..."
-			class="{field} mb-4"
+			class="mb-4"
 		/>
 
-		<div class="mb-4 rounded-lg border p-4">
-			<h2 class="mb-2 font-bold">DOI Capture</h2>
-			<div class="flex gap-2">
-				<input
-					data-testid="capture-input"
-					bind:value={captureId}
-					placeholder="DOI, arXiv id, ISBN or doi.org URL"
-					class="{field} flex-1"
-				/>
-				<Button size="sm" data-testid="capture-submit" onclick={capture}>Lookup</Button>
-			</div>
-			{#if preview}
-				<div data-testid="capture-preview" class="mt-2 rounded-md bg-muted p-2 text-sm">
-					<p class="font-medium">{preview.title} - {preview.year} - {preview.journal}</p>
-					<p>{(preview.authors ?? []).join(', ')}</p>
-					<p>{preview.doi}</p>
-				</div>
-				<div class="mt-2 flex gap-2">
-					<input
-						data-testid="capture-key"
-						bind:value={captureKey}
-						placeholder="citation key"
-						class="{field} flex-1"
+		<Card class="mb-4">
+			<CardHeader>
+				<CardTitle class="text-base">DOI Capture</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<div class="flex gap-2">
+					<Input
+						data-testid="capture-input"
+						bind:value={captureId}
+						placeholder="DOI, arXiv id, ISBN or doi.org URL"
+						class="flex-1"
 					/>
-					<Button size="sm" data-testid="capture-save" onclick={saveCapture}>Save</Button>
+					<Button size="sm" data-testid="capture-submit" onclick={capture}>Lookup</Button>
 				</div>
-			{/if}
-		</div>
+				{#if preview}
+					<div data-testid="capture-preview" class="mt-2 rounded-md bg-muted p-2 text-sm">
+						<p class="font-medium">{preview.title} - {preview.year} - {preview.journal}</p>
+						<p>{(preview.authors ?? []).join(', ')}</p>
+						<p>{preview.doi}</p>
+					</div>
+					<div class="mt-2 flex gap-2">
+						<Input
+							data-testid="capture-key"
+							bind:value={captureKey}
+							placeholder="citation key"
+							class="flex-1"
+						/>
+						<Button size="sm" data-testid="capture-save" onclick={saveCapture}>Save</Button>
+					</div>
+				{/if}
+			</CardContent>
+		</Card>
 
-		<div class="overflow-x-auto">
-			<table class="w-full text-sm">
-				<thead>
-					<tr class="border-b text-left text-muted-foreground">
-						<th class="px-2 py-2 font-medium">Key</th>
-						<th class="px-2 py-2 font-medium">Title</th>
-						<th class="px-2 py-2 font-medium">Authors</th>
-						<th class="px-2 py-2 font-medium">Year</th>
-						<th class="px-2 py-2 font-medium">Journal</th>
-						<th class="px-2 py-2 font-medium">Tags</th>
-					</tr>
-				</thead>
-				<tbody>
+		<div class="overflow-auto">
+			<Table>
+				<TableHeader>
+					<TableRow>
+						<TableHead>Key</TableHead>
+						<TableHead>Title</TableHead>
+						<TableHead>Authors</TableHead>
+						<TableHead>Year</TableHead>
+						<TableHead>Journal</TableHead>
+						<TableHead>Tags</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
 					{#each references as r (r.id)}
-						<tr data-testid="reference-row" data-id={r.id} class="border-b hover:bg-muted/40">
-							<td class="px-2 py-2 align-top">
+						<TableRow data-testid="reference-row" data-id={r.id}>
+							<TableCell>
 								<a href={`/references/${r.id}`} class="font-mono text-xs hover:underline">
 									{r.citationKey}
 								</a>
-							</td>
-							<td class="px-2 py-2 align-top">{r.title}</td>
-							<td class="px-2 py-2 align-top">{(r.authors ?? []).join(', ')}</td>
-							<td class="px-2 py-2 align-top">{r.year ?? ''}</td>
-							<td class="px-2 py-2 align-top">{r.journal ?? ''}</td>
-							<td class="px-2 py-2 align-top">
+							</TableCell>
+							<TableCell>{r.title}</TableCell>
+							<TableCell>{(r.authors ?? []).join(', ')}</TableCell>
+							<TableCell>{r.year ?? ''}</TableCell>
+							<TableCell>{r.journal ?? ''}</TableCell>
+							<TableCell>
 								{#each r.tags ?? [] as t (t.id)}
 									<span class="mr-1 rounded border px-1 text-xs">{t.name}</span>
 								{/each}
-							</td>
-						</tr>
+							</TableCell>
+						</TableRow>
 					{:else}
-						<tr>
-							<td colspan="6" class="px-2 py-6 text-center text-muted-foreground">
+						<TableRow>
+							<TableCell colspan={6} class="py-6 text-center text-muted-foreground">
 								No references yet — capture a DOI above or import a bibliography.
-							</td>
-						</tr>
+							</TableCell>
+						</TableRow>
 					{/each}
-				</tbody>
-			</table>
+				</TableBody>
+			</Table>
 		</div>
 
-		<div class="mt-4 rounded-lg border p-4">
-			<h2 class="mb-2 font-bold">Import/Export</h2>
-			<div class="mb-2 flex flex-wrap items-center gap-2">
-				<select
-					data-testid="import-format"
-					bind:value={importFormat}
-					class="rounded-md border px-2 py-1 text-sm"
-				>
-					<option value="bibtex">bibtex</option>
-					<option value="ris">ris</option>
-				</select>
-				<input data-testid="import-file" type="file" onchange={onFile} class="text-sm" />
-				<Button size="sm" data-testid="import-submit" onclick={doImport}>Import</Button>
-			</div>
-			<textarea
-				data-testid="import-textarea"
-				bind:value={importText}
-				rows="4"
-				placeholder="…or paste BibTeX/RIS here"
-				class="{field} mb-2 resize-y"></textarea>
-			{#if importReport}
-				<div data-testid="import-report" class="mb-2 text-sm text-muted-foreground">
-					imported {importReport.imported}, skipped {importReport.skipped.length}
+		<Card class="mt-4">
+			<CardHeader>
+				<CardTitle class="text-base">Import/Export</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<div class="mb-2 flex flex-wrap items-center gap-2">
+					<Select
+						value={importFormat as unknown as string[]}
+						onValueChange={(v: string | string[]) => (importFormat = String(v) as 'bibtex' | 'ris')}
+					>
+						<SelectTrigger data-testid="import-format" class="w-28">
+							<SelectValue placeholder="Format" />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="bibtex">bibtex</SelectItem>
+							<SelectItem value="ris">ris</SelectItem>
+						</SelectContent>
+					</Select>
+					<input data-testid="import-file" type="file" onchange={onFile} class="text-sm" />
+					<Button size="sm" data-testid="import-submit" onclick={doImport}>Import</Button>
 				</div>
-			{/if}
-			<div class="flex gap-2">
-				<Button
-					variant="outline"
-					size="sm"
-					data-testid="export-bibtex"
-					onclick={() => doExport('bibtex')}
-				>
-					Export BibTeX
-				</Button>
-				<Button
-					variant="outline"
-					size="sm"
-					data-testid="export-ris"
-					onclick={() => doExport('ris')}
-				>
-					Export RIS
-				</Button>
-			</div>
-		</div>
+				<Textarea
+					data-testid="import-textarea"
+					bind:value={importText}
+					rows={4}
+					placeholder="…or paste BibTeX/RIS here"
+					class="mb-2 resize-y"
+				/>
+				{#if importReport}
+					<div data-testid="import-report" class="mb-2 text-sm text-muted-foreground">
+						imported {importReport.imported}, skipped {importReport.skipped.length}
+					</div>
+				{/if}
+				<div class="flex gap-2">
+					<Button
+						variant="outline"
+						size="sm"
+						data-testid="export-bibtex"
+						onclick={() => doExport('bibtex')}
+					>
+						Export BibTeX
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						data-testid="export-ris"
+						onclick={() => doExport('ris')}
+					>
+						Export RIS
+					</Button>
+				</div>
+			</CardContent>
+		</Card>
 	</main>
 </div>

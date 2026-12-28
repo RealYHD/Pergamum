@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { ReferenceInput, TagSummary } from '#lib/api.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import TagPicker from './tag-picker.svelte';
 
 	let {
@@ -47,8 +49,6 @@
 		extra = { ...rest, [newKey]: val };
 	}
 
-	const field =
-		'w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 	const label = 'grid gap-1.5 text-sm font-medium';
 	const subtle = 'text-sm text-muted-foreground underline-offset-2 hover:underline';
 </script>
@@ -57,23 +57,19 @@
 	<div class="grid gap-3 md:grid-cols-3">
 		<label class={label}>
 			Citation key
-			<input data-testid="editor-key" bind:value={v.citationKey} class={field} />
+			<Input data-testid="editor-key" bind:value={v.citationKey} />
 		</label>
 		<label class={label}>
 			Type
-			<input data-testid="editor-type" bind:value={v.entryType} class={field} />
+			<Input data-testid="editor-type" bind:value={v.entryType} />
 		</label>
 		<label class={label}>
 			Title
-			<input data-testid="editor-title" bind:value={v.title} class={field} />
+			<Input data-testid="editor-title" bind:value={v.title} />
 		</label>
 		<label class="grid gap-1.5 text-sm font-medium md:col-span-3">
 			Abstract
-			<textarea
-				data-testid="editor-abstract"
-				bind:value={v.abstract}
-				rows="3"
-				class="{field} resize-y"></textarea>
+			<Textarea data-testid="editor-abstract" bind:value={v.abstract} rows={3} class="resize-y" />
 		</label>
 	</div>
 
@@ -84,28 +80,28 @@
 		</button>
 		{#each authors.keys() as i (i)}
 			<div data-testid="author-row" class="flex gap-2">
-				<input bind:value={authors[i]} class="{field} flex-1" />
+				<Input bind:value={authors[i]} class="flex-1" />
 				<button type="button" onclick={() => removeAuthor(i)} class={subtle}>remove</button>
 			</div>
 		{/each}
 	</div>
 
 	<div class="grid grid-cols-2 gap-2">
-		<input placeholder="year" type="number" bind:value={v.year} class={field} />
-		<input placeholder="date" bind:value={v.date} class={field} />
-		<input placeholder="journal" bind:value={v.journal} class={field} />
-		<input placeholder="booktitle" bind:value={v.booktitle} class={field} />
-		<input placeholder="publisher" bind:value={v.publisher} class={field} />
-		<input placeholder="volume" bind:value={v.volume} class={field} />
-		<input placeholder="issue" bind:value={v.issue} class={field} />
-		<input placeholder="pages" bind:value={v.pages} class={field} />
-		<input placeholder="edition" bind:value={v.edition} class={field} />
-		<input placeholder="doi" bind:value={v.doi} class={field} />
-		<input placeholder="url" bind:value={v.url} class={field} />
-		<input placeholder="isbn" bind:value={v.isbn} class={field} />
-		<input placeholder="issn" bind:value={v.issn} class={field} />
-		<input placeholder="keywords" bind:value={v.keywords} class={field} />
-		<input placeholder="language" bind:value={v.language} class={field} />
+		<Input placeholder="year" type="number" bind:value={v.year} />
+		<Input placeholder="date" bind:value={v.date} />
+		<Input placeholder="journal" bind:value={v.journal} />
+		<Input placeholder="booktitle" bind:value={v.booktitle} />
+		<Input placeholder="publisher" bind:value={v.publisher} />
+		<Input placeholder="volume" bind:value={v.volume} />
+		<Input placeholder="issue" bind:value={v.issue} />
+		<Input placeholder="pages" bind:value={v.pages} />
+		<Input placeholder="edition" bind:value={v.edition} />
+		<Input placeholder="doi" bind:value={v.doi} />
+		<Input placeholder="url" bind:value={v.url} />
+		<Input placeholder="isbn" bind:value={v.isbn} />
+		<Input placeholder="issn" bind:value={v.issn} />
+		<Input placeholder="keywords" bind:value={v.keywords} />
+		<Input placeholder="language" bind:value={v.language} />
 	</div>
 
 	<label class="grid gap-1.5 text-sm font-medium">
@@ -120,15 +116,15 @@
 		</button>
 		{#each Object.entries(extra) as [k] (k)}
 			<div data-testid="extra-row" class="flex gap-2">
-				<input
+				<Input
 					value={k}
-					oninput={(e) => updateExtra(k, (e.target as HTMLInputElement).value, extra[k])}
-					class="{field} flex-1"
+					oninput={(e) => updateExtra(k, (e.currentTarget as HTMLInputElement).value, extra[k])}
+					class="flex-1"
 				/>
-				<input
+				<Input
 					value={extra[k]}
-					oninput={(e) => updateExtra(k, k, (e.target as HTMLInputElement).value)}
-					class="{field} flex-1"
+					oninput={(e) => updateExtra(k, k, (e.currentTarget as HTMLInputElement).value)}
+					class="flex-1"
 				/>
 				<button type="button" onclick={() => removeExtra(k)} class={subtle}>remove</button>
 			</div>

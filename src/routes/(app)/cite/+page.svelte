@@ -2,6 +2,14 @@
 	import type { PageProps } from './$types';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as api from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import {
+		Select,
+		SelectContent,
+		SelectItem,
+		SelectTrigger,
+		SelectValue
+	} from '#lib/components/ui/select/index.js';
 
 	let { data }: PageProps = $props();
 
@@ -48,18 +56,22 @@
 		powers document integration later.
 	</p>
 
-	<label class="block text-sm">
-		Style
-		<select
-			data-testid="cite-style"
-			bind:value={style}
-			class="mt-1 block w-full border px-2 py-1 sm:mt-0 sm:ml-2 sm:inline-block sm:w-auto"
+	<div class="grid gap-1.5 text-sm">
+		<span class="font-medium">Style</span>
+		<Select
+			value={style as unknown as string[]}
+			onValueChange={(v: string | string[]) => (style = String(v))}
 		>
-			{#each data.styles as s (s.id)}
-				<option value={s.id}>{s.title} ({s.id})</option>
-			{/each}
-		</select>
-	</label>
+			<SelectTrigger data-testid="cite-style" class="w-full sm:w-72">
+				<SelectValue placeholder="Style" />
+			</SelectTrigger>
+			<SelectContent>
+				{#each data.styles as s (s.id)}
+					<SelectItem value={s.id}>{s.title} ({s.id})</SelectItem>
+				{/each}
+			</SelectContent>
+		</Select>
+	</div>
 
 	<ul class="space-y-1">
 		{#each data.references as r (r.id)}
@@ -79,9 +91,9 @@
 		{/each}
 	</ul>
 
-	<button data-testid="cite-render" onclick={render} disabled={busy} class="border px-3 py-1">
+	<Button data-testid="cite-render" onclick={render} disabled={busy} variant="outline">
 		Render
-	</button>
+	</Button>
 	{#if error}
 		<p class="text-sm text-destructive">{error}</p>
 	{/if}
