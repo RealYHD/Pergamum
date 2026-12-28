@@ -1,0 +1,16 @@
+.git
+.github
+.svelte-kit
+build
+node_modules
+data
+test-results
+playwright-report
+libreoffice
+extension
+backups
+*.md
+!README.md
+Dockerfile
+.dockerignore
+e2e

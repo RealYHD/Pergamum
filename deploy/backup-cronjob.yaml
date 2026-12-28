@@ -1,0 +1,95 @@
+# Daily backup: pg_dump (CNPG) + attachments tar, gpg-encrypted, pushed to B2.
+# Two containers share an emptyDir: initContainer (CNPG-matched postgres image)
+# dumps; main container (alpine + rclone/gpg) encrypts and uploads. The PVC is
+# node-pinned together with the Deployment so the RWO volume co-schedules.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pergamum-backup
+  namespace: pergamum
+spec:
+  schedule: 30 3 * * *
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: pergamum-backup
+        spec:
+          nodeSelector:
+            kubernetes.io/hostname: realyhd-master1
+          restartPolicy: Never
+          volumes:
+            - name: dumpdir
+              emptyDir: {}
+            - name: attachments
+              persistentVolumeClaim:
+                claimName: pergamum-attachments
+            - name: rclone-conf
+              secret:
+                secretName: pergamum-backup-secrets
+                items:
+                  - key: rclone.conf
+                    path: rclone.conf
+            - name: passphrase
+              secret:
+                secretName: pergamum-backup-secrets
+                items:
+                  - key: passphrase
+                    path: passphrase.txt
+          initContainers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie
+              env:
+                - name: PGURL
+                  valueFrom:
+                    secretKeyRef:
+                      name: pergamum-secrets
+                      key: database-url
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  set -euo pipefail
+                  url="$PGURL"
+                  user=$(sed -E 's#postgres://([^:]+):.*#\1#' <<<"$url")
+                  pass=$(sed -E 's#postgres://[^:]+:([^@]+)@.*#\1#' <<<"$url")
+                  host=$(sed -E 's#postgres://[^@]+@([^:/]+).*#\1#' <<<"$url")
+                  db=$(sed -E 's#postgres://[^/]+/([^?]+).*#\1#' <<<"$url")
+                  PGPASSWORD="$pass" pg_dump -h "$host" -U "$user" -d "$db" -Fc -f /dumpdir/pergamum.dump
+          containers:
+            - name: backup
+              image: alpine:3.20
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  apk add --no-cache rclone gnupg >/dev/null
+                  stamp=$(date +%F)
+                  gpg --batch --yes --symmetric --cipher-algo AES256 \
+                    --passphrase-file /secrets/passphrase.txt \
+                    -o /tmp/pergamum.dump.gpg /dumpdir/pergamum.dump
+                  rclone --config /secrets/rclone.conf rcat b2:pergamum-backups/db-"$stamp".dump.gpg \
+                    < /tmp/pergamum.dump.gpg
+                  tar -C /data -czf - attachments \
+                    | gpg --batch --yes --symmetric --cipher-algo AES256 \
+                        --passphrase-file /secrets/passphrase.txt -o /tmp/attachments.gpg
+                  rclone --config /secrets/rclone.conf rcat b2:pergamum-backups/attachments-"$stamp".tar.gz.gpg \
+                    < /tmp/attachments.gpg
+                  echo "backup pushed: $stamp"
+              volumeMounts:
+                - name: dumpdir
+                  mountPath: /dumpdir
+                - name: attachments
+                  mountPath: /data/attachments
+                - name: rclone-conf
+                  mountPath: /secrets/rclone.conf
+                  subPath: rclone.conf
+                  readOnly: true
+                - name: passphrase
+                  mountPath: /secrets/passphrase.txt
+                  subPath: passphrase.txt
+                  readOnly: true
