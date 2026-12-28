@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { auth } from '#lib/auth.js';
+import { isSignupClosed } from '#lib/auth.js';
 import { db } from '#lib/server/db.js';
 import { user } from '#lib/server/db/schema.js';
 import { verifyToken } from '#lib/server/services/tokens.js';
