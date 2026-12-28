@@ -29,6 +29,13 @@
       "when": 1798452141882,
       "tag": "0003_useful_spot",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798502227387,
+      "tag": "0004_huge_hobgoblin",
+      "breakpoints": true
     }
   ]
 }
