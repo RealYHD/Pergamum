@@ -79,10 +79,12 @@ export async function renderCitations(
 		// appendCitationCluster (not preview*) so numeric styles number
 		// clusters in document order against a shared registry. Return shape:
 		// [[citationIndex, text, hash], ...].
-		citationText(engine.appendCitationCluster({
-			citationItems: cluster.map((id) => ({ id })),
-			properties: {}
-		}))
+		citationText(
+			engine.appendCitationCluster({
+				citationItems: cluster.map((id) => ({ id })),
+				properties: {}
+			})
+		)
 	);
 	const [, entries] = engine.makeBibliography();
 	const out = (value: string): string =>

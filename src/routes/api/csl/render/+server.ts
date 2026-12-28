@@ -28,7 +28,10 @@ export const POST: RequestHandler = async (event) => {
 	if (rawMarks === null && (rawKeys.length === 0 || rawKeys.length > 100)) {
 		return badRequest('keys: array of 1-100 citation keys required');
 	}
-	if (rawKeys.length > 0 && (rawKeys.length > 100 || rawKeys.some((k) => typeof k !== 'string' || k.trim() === ''))) {
+	if (
+		rawKeys.length > 0 &&
+		(rawKeys.length > 100 || rawKeys.some((k) => typeof k !== 'string' || k.trim() === ''))
+	) {
 		return badRequest('keys must be non-empty strings');
 	}
 	const styleId = typeof obj.style === 'string' ? obj.style : 'apa';

@@ -106,7 +106,10 @@ describe('citation rendering (phase 5 gate)', () => {
 	});
 
 	it('numbers numeric-style clusters in document order', async () => {
-		const result = await renderCitations([...FIXTURES], mustStyle('nature'), 'text', [['a1'], ['b1']]);
+		const result = await renderCitations([...FIXTURES], mustStyle('nature'), 'text', [
+			['a1'],
+			['b1']
+		]);
 		expect(result.citations).toEqual(['1', '2']);
 	});
 
