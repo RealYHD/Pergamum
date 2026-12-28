@@ -19,6 +19,7 @@ RUN npm ci --omit=dev \
 	&& npm i --no-save citeproc@^2.5.0
 ENV NODE_ENV=production
 COPY --from=build /app/build ./build
+COPY --from=build /app/src/lib/server/csl/styles ./styles
 USER node
 EXPOSE 3000
 CMD ["node", "build"]
