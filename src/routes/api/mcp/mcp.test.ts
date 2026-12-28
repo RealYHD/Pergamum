@@ -8,7 +8,21 @@ import { POST } from './+server.js';
 const TEST_USER_ID = 'pergamum-mcp-test-user';
 let pat = '';
 
-async function rpc(method: string, params?: unknown, token = pat) {
+type RpcResponse = {
+	result?: {
+		serverInfo?: { name: string };
+		tools?: { name: string }[];
+		content?: { text: string }[];
+	};
+};
+
+function toolText(rpcRes: RpcResponse): string {
+	const t = rpcRes.result?.content?.[0]?.text;
+	if (t === undefined) throw new Error('missing tool text');
+	return t;
+}
+
+async function rpc(method: string, params?: unknown, token = pat): Promise<RpcResponse> {
 	const res = await POST({
 		request: new Request('http://localhost/api/mcp', {
 			method: 'POST',
@@ -20,7 +34,7 @@ async function rpc(method: string, params?: unknown, token = pat) {
 			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
 		})
 	} as never);
-	return res.json();
+	return (await res.json()) as RpcResponse;
 }
 
 beforeAll(async () => {
@@ -68,16 +82,14 @@ describe('MCP endpoint', () => {
 	});
 
 	it('answers initialize and lists the tools', async () => {
-		const init = (await rpc('initialize', {
+		const init = await rpc('initialize', {
 			protocolVersion: '2025-06-18',
 			capabilities: {},
 			clientInfo: { name: 'test', version: '0' }
-		})) as { jsonrpc: string; result: { serverInfo: { name: string } } };
-		expect(init.result.serverInfo.name).toBe('pergamum');
-		const list = (await rpc('tools/list')) as {
-			result: { tools: { name: string }[] };
-		};
-		const names = list.result.tools.map((t) => t.name);
+		});
+		expect(init.result?.serverInfo?.name).toBe('pergamum');
+		const list = await rpc('tools/list');
+		const names = (list.result?.tools ?? []).map((t) => t.name);
 		for (const expected of [
 			'search_references',
 			'get_reference',
@@ -91,25 +103,25 @@ describe('MCP endpoint', () => {
 	});
 
 	it('round-trips a reference through add, search and render', async () => {
-		const add = (await rpc('tools/call', {
+		const add = await rpc('tools/call', {
 			name: 'add_reference',
 			arguments: { citationKey: 'mcp-test-1', title: 'MCP Round Trip', year: 2024 }
-		})) as { result: { content: { text: string }[] } };
-		const created = JSON.parse(add.result.content[0].text);
+		});
+		const created = JSON.parse(toolText(add)) as { citationKey: string };
 		expect(created.citationKey).toBe('mcp-test-1');
 
-		const search = (await rpc('tools/call', {
+		const search = await rpc('tools/call', {
 			name: 'search_references',
 			arguments: { query: 'MCP Round Trip' }
-		})) as { result: { content: { text: string }[] } };
-		const rows = JSON.parse(search.result.content[0].text);
-		expect(rows.some((r: { citationKey: string }) => r.citationKey === 'mcp-test-1')).toBe(true);
+		});
+		const rows = JSON.parse(toolText(search)) as { citationKey: string }[];
+		expect(rows.some((r) => r.citationKey === 'mcp-test-1')).toBe(true);
 
-		const render = (await rpc('tools/call', {
+		const render = await rpc('tools/call', {
 			name: 'render_citations',
 			arguments: { keys: ['mcp-test-1'], style: 'apa' }
-		})) as { result: { content: { text: string }[] } };
-		const rendered = JSON.parse(render.result.content[0].text);
+		});
+		const rendered = JSON.parse(toolText(render)) as { citations: unknown[] };
 		expect(rendered.citations.length).toBe(1);
 	});
 

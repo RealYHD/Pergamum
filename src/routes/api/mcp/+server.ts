@@ -16,11 +16,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod';
 import { verifyToken } from '#lib/server/services/tokens.js';
 import { getOrCreateDefaultLibrary } from '#lib/server/services/library.js';
-import {
-	createReference,
-	listReferences,
-	type ReferenceInput
-} from '#lib/server/services/references.js';
+import { createReference, listReferences } from '#lib/server/services/references.js';
 import { listCollections } from '#lib/server/services/collections.js';
 import { listStyles, readStyle, styleUsesSuperscript } from '#lib/server/csl/styles.js';
 import { renderCitations, EngineMissingError } from '#lib/server/csl/engine.js';
@@ -102,7 +98,7 @@ function buildServer(userId: string): McpServer {
 		async (input) => {
 			const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
 			try {
-				const row = await createReference(libraryId, input as ReferenceInput);
+				const row = await createReference(libraryId, input);
 				return text({ id: row.id, citationKey: row.citationKey });
 			} catch {
 				return fail(`could not create reference: ${input.citationKey}`);
@@ -110,9 +106,7 @@ function buildServer(userId: string): McpServer {
 		}
 	);
 
-	server.tool('list_styles', 'List the bundled CSL citation styles.', {}, async () =>
-		text(listStyles())
-	);
+	server.tool('list_styles', 'List the bundled CSL citation styles.', {}, () => text(listStyles()));
 
 	server.tool('list_collections', 'List the library collections.', {}, async () => {
 		const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
