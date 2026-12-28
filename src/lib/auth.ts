@@ -12,13 +12,21 @@ import * as schema from '#lib/server/db/schema.js';
 const oidcIssuer = process.env.OIDC_ISSUER;
 const oidcClientId = process.env.OIDC_CLIENT_ID;
 const oidcClientSecret = process.env.OIDC_CLIENT_SECRET;
+const oidcConfigured = Boolean(oidcIssuer && oidcClientId && oidcClientSecret);
+
+// Security audit 2026-12-28: never boot production with the dev-fallback
+// secret, and close email/password sign-in once OIDC is the production path.
+if (process.env.NODE_ENV === 'production' && !process.env.BETTER_AUTH_SECRET) {
+	throw new Error('BETTER_AUTH_SECRET must be set in production (refusing dev fallback)');
+}
 
 export const auth = betterAuth({
 	baseURL: process.env.PERGAMUM_BASE_URL ?? 'http://localhost:5173',
 	secret: process.env.BETTER_AUTH_SECRET ?? 'insecure-dev-secret-change-me',
 	database: drizzleAdapter(db, { provider: 'pg', schema }),
 	// Dev fallback sign-in; OIDC is the production path (single-user for now).
-	emailAndPassword: { enabled: true },
+	// With OIDC configured the password path is closed entirely (no open sign-up).
+	emailAndPassword: { enabled: !oidcConfigured },
 	plugins: [
 		...(oidcIssuer && oidcClientId && oidcClientSecret
 			? [

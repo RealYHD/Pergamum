@@ -264,6 +264,8 @@ export const apiToken = pgTable(
 		name: text('name').notNull(),
 		tokenHash: text('token_hash').notNull(),
 		prefix: text('prefix').notNull(),
+		// Reserved for future multi-user scoping; single-user issues 'full'.
+		scope: text('scope').notNull().default('full'),
 		lastUsedAt: timestamp('last_used_at'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},

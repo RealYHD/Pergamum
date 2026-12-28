@@ -2,6 +2,7 @@
 
 import json
 import os
+from urllib.parse import urlparse
 
 
 def profile_dir():
@@ -35,6 +36,14 @@ def load():
 def save(settings):
     p = settings_path()
     os.makedirs(os.path.dirname(p), exist_ok=True)
+    # Audit 2026-12-28: the PAT lives here; keep it owner-only and refuse
+    # plain http to a non-local server.
+    url = settings.get("server_url", "")
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "http" and host not in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError("server_url must use https outside localhost")
     with open(p, "w") as f:
         json.dump(settings, f, indent=2)
+    os.chmod(p, 0o600)
     return p
