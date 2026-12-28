@@ -43,7 +43,7 @@
 	}
 </script>
 
-<main class="max-w-2xl space-y-4 p-6 mx-auto">
+<main class="mx-auto max-w-2xl space-y-4 p-6">
 	<h1 class="text-2xl font-semibold">Settings</h1>
 
 	<section class="space-y-2">
@@ -52,24 +52,24 @@
 			Tokens authenticate the browser extension and, later, the LibreOffice extension. The plaintext
 			is shown once at creation; only a hash is stored server-side.
 		</p>
-		<div class="gap-2 flex">
+		<div class="flex gap-2">
 			<input
 				data-testid="settings-token-create-input"
 				bind:value={newName}
 				placeholder="Token name (e.g. desktop browser)"
-				class="px-2 py-1 border"
+				class="border px-2 py-1"
 			/>
 			<button
 				data-testid="settings-token-create-submit"
 				onclick={create}
 				disabled={busy}
-				class="px-2 py-1 border"
+				class="border px-2 py-1"
 			>
 				Create
 			</button>
 		</div>
 		{#if plaintext}
-			<p data-testid="settings-token-plaintext" class="p-2 font-mono text-sm border">
+			<p data-testid="settings-token-plaintext" class="border p-2 font-mono text-sm">
 				{plaintext}
 			</p>
 		{/if}
@@ -81,7 +81,7 @@
 				<li
 					data-testid="settings-token-row"
 					data-id={t.id}
-					class="gap-2 p-2 flex items-center justify-between border"
+					class="flex items-center justify-between gap-2 border p-2"
 				>
 					<span>
 						{t.name}

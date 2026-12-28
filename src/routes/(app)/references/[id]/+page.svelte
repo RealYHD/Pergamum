@@ -3,6 +3,7 @@
 	import type { PageProps } from './$types';
 	import * as api from '#lib/api.js';
 	import type { ReferenceInput } from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import ReferenceForm from '#lib/components/editor/reference-form.svelte';
 	import CollectionMembership from '#lib/components/editor/collection-membership.svelte';
 	import AttachmentPanel from '#lib/components/attachments/attachment-panel.svelte';
@@ -48,15 +49,19 @@
 	}
 </script>
 
-<ReferenceForm
-	tags={data.tags}
-	{value}
-	onChange={(v: ReferenceInput) => {
-		formValue = v;
-	}}
-/>
-<CollectionMembership collections={data.collections} referenceId={ref.id} />
-<AttachmentPanel referenceId={ref.id} />
+<div class="max-w-5xl space-y-4 p-4">
+	<ReferenceForm
+		tags={data.tags}
+		{value}
+		onChange={(v: ReferenceInput) => {
+			formValue = v;
+		}}
+	/>
+	<CollectionMembership collections={data.collections} referenceId={ref.id} />
+	<AttachmentPanel referenceId={ref.id} />
 
-<button data-testid="editor-save" onclick={save}>Save</button>
-<button data-testid="editor-delete" onclick={del}>Delete</button>
+	<div class="flex gap-2">
+		<Button data-testid="editor-save" onclick={save}>Save</Button>
+		<Button variant="destructive" data-testid="editor-delete" onclick={del}>Delete</Button>
+	</div>
+</div>

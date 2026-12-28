@@ -34,7 +34,7 @@
 </script>
 
 <canvas data-testid="pdf-canvas" bind:this={canvas}></canvas>
-<div class="mt-2 gap-2 flex items-center">
+<div class="mt-2 flex items-center gap-2">
 	<button
 		data-testid="pdf-prev"
 		onclick={() => {

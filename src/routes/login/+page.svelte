@@ -67,23 +67,23 @@
 	<title>Sign in — Pergamum</title>
 </svelte:head>
 
-<main class="p-6 flex min-h-screen items-center justify-center">
-	<Card class="max-w-sm w-full">
+<main class="flex min-h-screen items-center justify-center p-6">
+	<Card class="w-full max-w-sm">
 		<CardHeader>
 			<CardTitle>Pergamum</CardTitle>
 			<CardDescription>
 				{mode === 'signin' ? 'Sign in to your library' : 'Create your account'}
 			</CardDescription>
 		</CardHeader>
-		<CardContent class="gap-4 flex flex-col">
-			<form class="gap-3 flex flex-col" onsubmit={submit}>
+		<CardContent class="flex flex-col gap-4">
+			<form class="flex flex-col gap-3" onsubmit={submit}>
 				{#if mode === 'signup'}
-					<div class="gap-1.5 grid">
+					<div class="grid gap-1.5">
 						<Label for="login-name">Name</Label>
 						<Input id="login-name" data-testid="login-name" bind:value={name} />
 					</div>
 				{/if}
-				<div class="gap-1.5 grid">
+				<div class="grid gap-1.5">
 					<Label for="login-email">Email</Label>
 					<Input
 						id="login-email"
@@ -93,7 +93,7 @@
 						bind:value={email}
 					/>
 				</div>
-				<div class="gap-1.5 grid">
+				<div class="grid gap-1.5">
 					<Label for="login-password">Password</Label>
 					<Input
 						id="login-password"

@@ -3,6 +3,7 @@
 	import type { PageProps } from './$types';
 	import * as api from '#lib/api.js';
 	import type { ReferenceInput } from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import ReferenceForm from '#lib/components/editor/reference-form.svelte';
 
 	let { data }: PageProps = $props();
@@ -15,12 +16,16 @@
 	}
 </script>
 
-<ReferenceForm
-	tags={data.tags}
-	{value}
-	onChange={(v: ReferenceInput) => {
-		formValue = v;
-	}}
-/>
+<div class="max-w-5xl">
+	<ReferenceForm
+		tags={data.tags}
+		{value}
+		onChange={(v: ReferenceInput) => {
+			formValue = v;
+		}}
+	/>
 
-<button data-testid="editor-save" onclick={save}>Save</button>
+	<div class="px-6 pb-6">
+		<Button data-testid="editor-save" onclick={save}>Save</Button>
+	</div>
+</div>

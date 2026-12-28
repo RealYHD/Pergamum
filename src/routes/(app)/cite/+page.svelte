@@ -41,16 +41,16 @@
 	}
 </script>
 
-<main class="max-w-3xl space-y-4 p-6 mx-auto">
+<main class="mx-auto max-w-3xl space-y-4 p-6">
 	<h1 class="text-2xl font-semibold">Cite</h1>
 	<p class="text-sm text-muted-foreground">
 		Pick references and a style to render in-text citations and a bibliography. The same engine
 		powers document integration later.
 	</p>
 
-	<label class="text-sm block">
+	<label class="block text-sm">
 		Style
-		<select data-testid="cite-style" bind:value={style} class="ml-2 px-2 py-1 border">
+		<select data-testid="cite-style" bind:value={style} class="ml-2 border px-2 py-1">
 			{#each data.styles as s (s.id)}
 				<option value={s.id}>{s.title} ({s.id})</option>
 			{/each}
@@ -60,7 +60,7 @@
 	<ul class="space-y-1">
 		{#each data.references as r (r.id)}
 			<li>
-				<label class="gap-2 text-sm flex items-center">
+				<label class="flex items-center gap-2 text-sm">
 					<input
 						data-testid="cite-item"
 						data-id={r.id}
@@ -75,7 +75,7 @@
 		{/each}
 	</ul>
 
-	<button data-testid="cite-render" onclick={render} disabled={busy} class="px-3 py-1 border">
+	<button data-testid="cite-render" onclick={render} disabled={busy} class="border px-3 py-1">
 		Render
 	</button>
 	{#if error}

@@ -16,9 +16,9 @@
 	}
 </script>
 
-<div class="gap-2 flex flex-wrap">
+<div class="flex flex-wrap gap-2">
 	{#each tags as t (t.id)}
-		<label class="gap-2 rounded px-2 py-1 text-sm flex items-center border">
+		<label class="flex items-center gap-2 rounded border px-2 py-1 text-sm">
 			<input
 				type="checkbox"
 				data-testid="tag-option"

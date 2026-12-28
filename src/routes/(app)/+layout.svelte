@@ -25,9 +25,9 @@
 
 <div class="min-h-screen bg-background text-foreground">
 	<header class="border-b">
-		<div class="max-w-6xl gap-4 px-4 py-3 mx-auto flex items-center justify-between">
+		<div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
 			<a href="/library" class="text-lg font-semibold">Pergamum</a>
-			<nav class="gap-4 text-sm flex items-center">
+			<nav class="flex items-center gap-4 text-sm">
 				<a href="/library">Library</a>
 				<a href="/cite">Cite</a>
 				<a href="/settings">Settings</a>
@@ -36,5 +36,5 @@
 			</nav>
 		</div>
 	</header>
-	<main class="max-w-6xl px-4 py-6 mx-auto">{@render children()}</main>
+	<main class="mx-auto max-w-6xl px-4 py-6">{@render children()}</main>
 </div>
