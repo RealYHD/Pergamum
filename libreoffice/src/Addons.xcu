@@ -9,7 +9,7 @@
         <node oor:name="Submenu">
           <node oor:name="insert" oor:op="replace">
             <prop oor:name="URL" oor:type="xs:string">
-              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_insert?language=Python&amp;location=application</value>
+              <value>service:org.pergamum.citations.Job?pergamumInsert</value>
             </prop>
             <prop oor:name="Target" oor:type="xs:string">
               <value>_self</value>
@@ -20,7 +20,7 @@
           </node>
           <node oor:name="refresh" oor:op="replace">
             <prop oor:name="URL" oor:type="xs:string">
-              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_refresh?language=Python&amp;location=application</value>
+              <value>service:org.pergamum.citations.Job?pergamumRefresh</value>
             </prop>
             <prop oor:name="Target" oor:type="xs:string">
               <value>_self</value>
@@ -31,7 +31,7 @@
           </node>
           <node oor:name="style" oor:op="replace">
             <prop oor:name="URL" oor:type="xs:string">
-              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_style_cycle?language=Python&amp;location=application</value>
+              <value>service:org.pergamum.citations.Job?pergamumStyleCycle</value>
             </prop>
             <prop oor:name="Target" oor:type="xs:string">
               <value>_self</value>
@@ -42,7 +42,7 @@
           </node>
           <node oor:name="settings" oor:op="replace">
             <prop oor:name="URL" oor:type="xs:string">
-              <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_settings?language=Python&amp;location=application</value>
+              <value>service:org.pergamum.citations.Job?pergamumSettings</value>
             </prop>
             <prop oor:name="Target" oor:type="xs:string">
               <value>_self</value>
@@ -58,7 +58,7 @@
       <node oor:name="org.pergamum.citations:Toolbar" oor:op="replace">
         <node oor:name="insert" oor:op="replace">
           <prop oor:name="URL">
-            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_insert?language=Python&amp;location=application</value>
+            <value>service:org.pergamum.citations.Job?pergamumInsert</value>
           </prop>
           <prop oor:name="Title">
             <value xml:lang="en">Insert Pergamum citation</value>
@@ -72,7 +72,7 @@
         </node>
         <node oor:name="refresh" oor:op="replace">
           <prop oor:name="URL">
-            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_refresh?language=Python&amp;location=application</value>
+            <value>service:org.pergamum.citations.Job?pergamumRefresh</value>
           </prop>
           <prop oor:name="Title">
             <value xml:lang="en">Refresh Pergamum bibliography</value>
@@ -86,7 +86,7 @@
         </node>
         <node oor:name="style" oor:op="replace">
           <prop oor:name="URL">
-            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_style_cycle?language=Python&amp;location=application</value>
+            <value>service:org.pergamum.citations.Job?pergamumStyleCycle</value>
           </prop>
           <prop oor:name="Title">
             <value xml:lang="en">Switch Pergamum citation style</value>
@@ -100,7 +100,7 @@
         </node>
         <node oor:name="settings" oor:op="replace">
           <prop oor:name="URL">
-            <value>vnd.sun.star.script:pergamum_citations.gui.pergamum_settings?language=Python&amp;location=application</value>
+            <value>service:org.pergamum.citations.Job?pergamumSettings</value>
           </prop>
           <prop oor:name="Title">
             <value xml:lang="en">Pergamum settings</value>

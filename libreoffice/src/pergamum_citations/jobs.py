@@ -13,10 +13,18 @@ Actions: insert (Keys: comma-separated citation keys), refresh, style
 
 from com.sun.star.task import XJobExecutor  # noqa: F401
 from com.sun.star.beans import PropertyValue  # noqa: F401
+import os
+import sys
 import uno
 import unohelper
 
-from pergamum_citations import config, uno_glue
+# The UNO component loader execs this file standalone; make the package
+# importable from the extension root regardless.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from pergamum_citations import config, uno_glue  # noqa: E402
 
 
 def warm():
@@ -30,6 +38,9 @@ class PergamumJob(unohelper.Base, XJobExecutor):
         self.ctx = ctx
 
     def trigger(self, args):
+        if isinstance(args, str):
+            # service:-URL dispatch from menu/toolbar: query string is the action.
+            return self._gui_action(args)
         actions = {}
         for arg in args or ():
             actions[arg.Name] = arg.Value
@@ -54,8 +65,23 @@ class PergamumJob(unohelper.Base, XJobExecutor):
             return True
         return uno_glue.status()
 
+    def _gui_action(self, action):
+        from pergamum_citations import gui
+
+        if action == "pergamumRefresh":
+            return gui.pergamum_refresh()
+        if action == "pergamumStyleCycle":
+            return gui.pergamum_style_cycle()
+        if action == "pergamumInsert":
+            return gui.pergamum_insert()
+        if action == "pergamumSettings":
+            return gui.pergamum_settings()
+        return gui.pergamum_status()
+
 
 g_ImplementationHelper = unohelper.ImplementationHelper()
 g_ImplementationHelper.addImplementation(
-    PergamumJob, "org.pergamum.citations.Job", ("com.sun.star.task.Job",)
+    PergamumJob,
+    "org.pergamum.citations.Job",
+    ("com.sun.star.task.JobExecutor", "com.sun.star.task.Job"),
 )
