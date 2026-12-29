@@ -14,7 +14,9 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	await page.getByTestId('login-submit').click();
 	await expect(page).toHaveURL(/\/library/);
 
-	// (2) import 2-entry BibTeX
+	// (2) import 2-entry BibTeX via the Import / Export drawer
+	await page.getByTestId('import-export-open').click();
+	await expect(page.getByTestId('import-export-drawer')).toBeVisible();
 	const fixture =
 		`@article{a, title={DNA barcode one}, author={Smith}, year={2020}, customField={cf1}}\n` +
 		`@article{b, title={Other paper}, author={Jones}, year={2021}}`;
@@ -26,6 +28,8 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	const report = page.getByTestId('import-report');
 	await expect(report).toContainText('imported 2');
 	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(2);
+	await page.getByTestId('import-export-close').click();
+	await expect(page.getByTestId('import-export-drawer')).toBeHidden();
 
 	// (3) search 'dna' -> 1 row
 	await page.getByTestId('search-input').fill('dna');
@@ -61,12 +65,22 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	await page.getByTestId('search-input').fill('');
 	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(3);
 
-	// (7) export bibtex
+	// (7) export bibtex via the Import / Export drawer
+	await page.getByTestId('import-export-open').click();
+	await expect(page.getByTestId('import-export-drawer')).toBeVisible();
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
 		page.getByTestId('export-bibtex').click()
 	]);
 	expect(download.suggestedFilename()).toBe('pergamum-export.bib');
+	await page.getByTestId('import-export-close').click();
+	await expect(page.getByTestId('import-export-drawer')).toBeHidden();
+
+	// (7dismiss) extension card dismisses and stays dismissed (localStorage)
+	await page.getByTestId('ext-dismiss').click();
+	await expect(page.getByTestId('ext-dismiss')).toBeHidden();
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.getByTestId('ext-dismiss')).toBeHidden();
 
 	// (7a) edit via the pencil icon opens the drawer in place (no navigation)
 	await page.locator('[data-testid=reference-row] [data-testid=row-edit]').first().click();

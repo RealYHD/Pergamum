@@ -25,6 +25,15 @@
 	import { onMount } from 'svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
+	import XIcon from '@lucide/svelte/icons/x';
+	import {
+		Sheet,
+		SheetContent,
+		SheetFooter,
+		SheetHeader,
+		SheetTitle
+	} from '#lib/components/ui/sheet/index.js';
 	import ReferenceDrawer from '#lib/components/editor/reference-drawer.svelte';
 
 	let { data }: PageProps = $props();
@@ -38,7 +47,15 @@
 	let collections = $state<CollectionSummary[]>(data.collections);
 	let search = $state('');
 	let extPresent = $state(false);
+	// Per-browser only: localStorage is this browser's storage, never sent
+	// to the server or tied to the account.
+	let extDismissed = $state(false);
 	onMount(() => {
+		try {
+			extDismissed = localStorage.getItem('pergamum:ext-card-dismissed') === '1';
+		} catch {
+			// Storage unavailable (private mode etc.): show the card.
+		}
 		if (document.documentElement.dataset.pergamumExtension === '1') {
 			extPresent = true;
 			return;
@@ -59,6 +76,7 @@
 	let importFormat = $state<'bibtex' | 'ris'>('bibtex');
 	let importText = $state('');
 	let importReport = $state<ImportReport | null>(null);
+	let importDrawerOpen = $state(false);
 	let drawerOpen = $state(false);
 	let editingRef = $state<ReferenceSummary | null>(null);
 
@@ -207,9 +225,22 @@
 		await refreshFromFirstPage();
 	}
 
+	function dismissExtCard() {
+		extDismissed = true;
+		try {
+			localStorage.setItem('pergamum:ext-card-dismissed', '1');
+		} catch {
+			// Storage unavailable: dismissal lasts for this page load only.
+		}
+	}
+
 	async function doImport() {
-		importReport = await api.importText(importFormat, importText);
-		await refreshFromFirstPage();
+		try {
+			importReport = await api.importText(importFormat, importText);
+			await refreshFromFirstPage();
+		} catch (err) {
+			showError(err);
+		}
 	}
 
 	async function onFile(e: Event) {
@@ -307,13 +338,23 @@
 	</aside>
 
 	<main class="flex-1">
-		<Input
-			data-testid="search-input"
-			bind:value={search}
-			oninput={onSearchInput}
-			placeholder="Search..."
-			class="mb-4"
-		/>
+		<div class="mb-4 flex gap-2">
+			<Input
+				data-testid="search-input"
+				bind:value={search}
+				oninput={onSearchInput}
+				placeholder="Search..."
+				class="flex-1"
+			/>
+			<Button
+				variant="outline"
+				data-testid="import-export-open"
+				onclick={() => (importDrawerOpen = true)}
+			>
+				<ArrowLeftRightIcon />
+				Import / Export
+			</Button>
+		</div>
 
 		{#if actionError}
 			<div
@@ -328,51 +369,63 @@
 			</div>
 		{/if}
 
-		{#if !extPresent}
-			<Card class="mb-4">
-				<CardHeader>
-					<CardTitle class="text-base">Browser extension</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<p class="mb-2 text-sm text-muted-foreground">
-						Capture DOIs, arXiv ids and ISBNs straight from paper pages. The extension was not
-						detected in this browser.
-					</p>
-					<div class="mb-2 flex flex-wrap gap-2">
-						<Button
-							data-testid="ext-download-chrome"
-							variant="outline"
-							size="sm"
-							onclick={() => (location.href = '/api/extension/download/chrome')}
-						>
-							Download for Chrome / Edge
-						</Button>
-						<Button
-							data-testid="ext-download-firefox"
-							variant="outline"
-							size="sm"
-							onclick={() => (location.href = '/api/extension/download/firefox')}
-						>
-							Download for Firefox
-						</Button>
-					</div>
-					<details class="text-sm">
-						<summary class="cursor-pointer text-muted-foreground">Install instructions</summary>
-						<ol class="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
-							<li>Unzip the download.</li>
-							<li>
-								Chrome / Edge: open edge://extensions (chrome://extensions), enable Developer mode,
-								"Load unpacked" and pick the unzipped folder.
-							</li>
-							<li>
-								Firefox: open about:debugging#/runtime/this-firefox, "Load Temporary Add-on" and
-								pick the unzipped manifest.json (temporary until restart).
-							</li>
-							<li>Open the Pergamum popup, enter this site's URL and Connect.</li>
-						</ol>
-					</details>
-				</CardContent>
-			</Card>
+		{#if !extPresent && !extDismissed}
+			<div class="relative mb-4">
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					data-testid="ext-dismiss"
+					aria-label="Dismiss browser extension card"
+					class="absolute top-2 right-2 z-10"
+					onclick={dismissExtCard}
+				>
+					<XIcon />
+				</Button>
+				<Card>
+					<CardHeader>
+						<CardTitle class="text-base">Browser extension</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<p class="mb-2 text-sm text-muted-foreground">
+							Capture DOIs, arXiv ids and ISBNs straight from paper pages. The extension was not
+							detected in this browser.
+						</p>
+						<div class="mb-2 flex flex-wrap gap-2">
+							<Button
+								data-testid="ext-download-chrome"
+								variant="outline"
+								size="sm"
+								onclick={() => (location.href = '/api/extension/download/chrome')}
+							>
+								Download for Chrome / Edge
+							</Button>
+							<Button
+								data-testid="ext-download-firefox"
+								variant="outline"
+								size="sm"
+								onclick={() => (location.href = '/api/extension/download/firefox')}
+							>
+								Download for Firefox
+							</Button>
+						</div>
+						<details class="text-sm">
+							<summary class="cursor-pointer text-muted-foreground">Install instructions</summary>
+							<ol class="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
+								<li>Unzip the download.</li>
+								<li>
+									Chrome / Edge: open edge://extensions (chrome://extensions), enable Developer
+									mode, "Load unpacked" and pick the unzipped folder.
+								</li>
+								<li>
+									Firefox: open about:debugging#/runtime/this-firefox, "Load Temporary Add-on" and
+									pick the unzipped manifest.json (temporary until restart).
+								</li>
+								<li>Open the Pergamum popup, enter this site's URL and Connect.</li>
+							</ol>
+						</details>
+					</CardContent>
+				</Card>
+			</div>
 		{/if}
 
 		<Card class="mb-4">
@@ -557,60 +610,71 @@
 			</div>
 		{/if}
 
-		<Card class="mt-4">
-			<CardHeader>
-				<CardTitle class="text-base">Import/Export</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<div class="mb-2 flex flex-wrap items-center gap-2">
-					<Select
-						type="single"
-						value={importFormat}
-						onValueChange={(v: string) => (importFormat = v as 'bibtex' | 'ris')}
-					>
-						<SelectTrigger data-testid="import-format" class="w-28">
-							<SelectValue placeholder="Format" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="bibtex">bibtex</SelectItem>
-							<SelectItem value="ris">ris</SelectItem>
-						</SelectContent>
-					</Select>
-					<input data-testid="import-file" type="file" onchange={onFile} class="text-sm" />
-					<Button size="sm" data-testid="import-submit" onclick={doImport}>Import</Button>
-				</div>
-				<Textarea
-					data-testid="import-textarea"
-					bind:value={importText}
-					rows={4}
-					placeholder="…or paste BibTeX/RIS here"
-					class="mb-2 resize-y"
-				/>
-				{#if importReport}
-					<div data-testid="import-report" class="mb-2 text-sm text-muted-foreground">
-						imported {importReport.imported}, skipped {importReport.skipped.length}
+		<Sheet bind:open={importDrawerOpen}>
+			<SheetContent data-testid="import-export-drawer" class="gap-0 p-0">
+				<SheetHeader class="px-6 pt-6 pb-4">
+					<SheetTitle>Import / Export</SheetTitle>
+				</SheetHeader>
+				<div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+					<div class="flex flex-wrap items-center gap-2">
+						<Select
+							type="single"
+							value={importFormat}
+							onValueChange={(v: string) => (importFormat = v as 'bibtex' | 'ris')}
+						>
+							<SelectTrigger data-testid="import-format" class="w-28">
+								<SelectValue placeholder="Format" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="bibtex">bibtex</SelectItem>
+								<SelectItem value="ris">ris</SelectItem>
+							</SelectContent>
+						</Select>
+						<input data-testid="import-file" type="file" onchange={onFile} class="text-sm" />
+						<Button size="sm" data-testid="import-submit" onclick={doImport}>Import</Button>
 					</div>
-				{/if}
-				<div class="flex gap-2">
-					<Button
-						variant="outline"
-						size="sm"
-						data-testid="export-bibtex"
-						onclick={() => doExport('bibtex')}
-					>
-						Export BibTeX
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						data-testid="export-ris"
-						onclick={() => doExport('ris')}
-					>
-						Export RIS
-					</Button>
+					<Textarea
+						data-testid="import-textarea"
+						bind:value={importText}
+						rows={4}
+						placeholder="…or paste BibTeX/RIS here"
+						class="resize-y"
+					/>
+					{#if importReport}
+						<div data-testid="import-report" class="text-sm text-muted-foreground">
+							imported {importReport.imported}, skipped {importReport.skipped.length}
+						</div>
+					{/if}
+					<div class="flex gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							data-testid="export-bibtex"
+							onclick={() => doExport('bibtex')}
+						>
+							Export BibTeX
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							data-testid="export-ris"
+							onclick={() => doExport('ris')}
+						>
+							Export RIS
+						</Button>
+					</div>
 				</div>
-			</CardContent>
-		</Card>
+				<SheetFooter class="border-t bg-popover px-6 py-4">
+					<Button
+						variant="outline"
+						data-testid="import-export-close"
+						onclick={() => (importDrawerOpen = false)}
+					>
+						Close
+					</Button>
+				</SheetFooter>
+			</SheetContent>
+		</Sheet>
 
 		{#if editingRef}
 			{#key editingRef.id}
