@@ -313,30 +313,39 @@
 			</CardContent>
 		</Card>
 
-		<div class="overflow-auto">
-			<Table>
+		<div class="overflow-x-auto">
+			<Table class="w-full table-fixed">
 				<TableHeader>
 					<TableRow>
-						<TableHead>Key</TableHead>
+						<TableHead class="w-[10rem]">Key</TableHead>
 						<TableHead>Title</TableHead>
-						<TableHead>Authors</TableHead>
-						<TableHead>Year</TableHead>
-						<TableHead>Journal</TableHead>
-						<TableHead>Tags</TableHead>
+						<TableHead class="w-[14rem]">Authors</TableHead>
+						<TableHead class="w-[4rem]">Year</TableHead>
+						<TableHead class="w-[12rem]">Journal</TableHead>
+						<TableHead class="w-[10rem]">Tags</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{#each references as r (r.id)}
 						<TableRow data-testid="reference-row" data-id={r.id}>
 							<TableCell>
-								<a href={`/references/${r.id}`} class="font-mono text-xs hover:underline">
+								<a
+									href={`/references/${r.id}`}
+									class="block truncate font-mono text-xs hover:underline"
+								>
 									{r.citationKey}
 								</a>
 							</TableCell>
-							<TableCell>{r.title}</TableCell>
-							<TableCell>{(r.authors ?? []).join(', ')}</TableCell>
+							<TableCell>
+								<div class="truncate" title={r.title ?? ''}>{r.title}</div>
+							</TableCell>
+							<TableCell>
+								<div class="truncate">{(r.authors ?? []).join(', ')}</div>
+							</TableCell>
 							<TableCell>{r.year ?? ''}</TableCell>
-							<TableCell>{r.journal ?? ''}</TableCell>
+							<TableCell>
+								<div class="truncate">{r.journal ?? ''}</div>
+							</TableCell>
 							<TableCell>
 								{#each r.tags ?? [] as t (t.id)}
 									<span class="mr-1 rounded border px-1 text-xs">{t.name}</span>

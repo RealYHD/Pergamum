@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html>
-	<body style="min-width: 280px; font-family: system-ui; padding: 8px">
+	<body style="min-width: 300px; font-family: system-ui; padding: 8px">
 		<div id="setupView">
 			<input
 				data-testid="popup-server-url"
@@ -14,8 +14,29 @@
 		</div>
 		<div id="captureView" hidden>
 			<div data-testid="popup-host" id="hostLabel" style="font-size: 12px; opacity: 0.7"></div>
-			<button data-testid="popup-capture" id="capture" style="width: 100%">Capture</button>
-			<div data-testid="popup-preview" id="preview"></div>
+			<div
+				data-testid="popup-preview"
+				id="preview"
+				style="margin: 6px 0; font-size: 12px"
+			></div>
+			<input
+				data-testid="popup-tag-input"
+				id="tagInput"
+				placeholder="Add tag, press Enter"
+				style="width: 100%"
+			/>
+			<div data-testid="popup-tag-chips" id="tagChips" style="margin: 4px 0"></div>
+			<select data-testid="popup-collection" id="collectionSelect" style="width: 100%"></select>
+			<button data-testid="popup-save" id="save" style="margin-top: 6px; width: 100%">
+				Save
+			</button>
+			<button
+				data-testid="popup-recapture"
+				id="capture"
+				style="margin-top: 4px; width: 100%"
+			>
+				Re-capture
+			</button>
 			<details>
 				<summary style="font-size: 12px">Advanced (manual token)</summary>
 				<input data-testid="popup-token" id="token" style="width: 100%" />

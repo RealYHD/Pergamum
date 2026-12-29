@@ -1,6 +1,14 @@
 import { browser } from 'wxt/browser';
 import { getSettings, saveSettings } from '../../lib/settings';
-import { lookup, createReference, uploadAttachment } from '../../lib/api';
+import {
+	lookup,
+	createReference,
+	uploadAttachment,
+	listTags,
+	createTag,
+	listCollections,
+	addToCollection
+} from '../../lib/api';
 import { detectIdentifier } from '../../lib/identifiers';
 
 interface ExtractResult {
@@ -98,8 +106,11 @@ void (async () => {
 		setView('setup');
 		setStatus('approve the request in the opened tab…');
 		void pollForApproval(pending.host, pending.code);
-	} else if (settings.serverUrl && settings.apiToken) setView('capture', settings.serverUrl);
-	else setView('setup');
+	} else if (settings.serverUrl && settings.apiToken) {
+		setView('capture', settings.serverUrl);
+		void loadCollections(settings.serverUrl, settings.apiToken).catch(() => {});
+		void runCapture();
+	} else setView('setup');
 })();
 
 byId('connect').addEventListener('click', async () => {
@@ -141,7 +152,61 @@ async function extractFromActiveTab(): Promise<ExtractResult | null> {
 	}
 }
 
-byId('capture').addEventListener('click', async () => {
+const LAST_COLLECTION_KEY = 'lastCollection';
+let tagNames: string[] = [];
+let collections: { id: string; name: string }[] = [];
+
+function renderTags(): void {
+	const host = byId('tagChips');
+	host.textContent = '';
+	for (const name of tagNames) {
+		const chip = document.createElement('span');
+		chip.style.cssText =
+			'display:inline-block;margin:2px;padding:1px 6px;border:1px solid #999;border-radius:8px;font-size:11px';
+		chip.textContent = name;
+		const x = document.createElement('span');
+		x.textContent = ' ×';
+		x.style.cursor = 'pointer';
+		x.addEventListener('click', () => {
+			tagNames = tagNames.filter((t) => t !== name);
+			renderTags();
+		});
+		chip.appendChild(x);
+		host.appendChild(chip);
+	}
+}
+
+function addTag(raw: string): void {
+	const name = raw.trim().replace(/,+$/, '');
+	if (name && !tagNames.includes(name)) {
+		tagNames.push(name);
+		renderTags();
+	}
+	(byId('tagInput') as HTMLInputElement).value = '';
+}
+
+async function loadCollections(host: string, token: string): Promise<void> {
+	collections = (await listCollections(host, token)).collections;
+	const select = byId('collectionSelect') as HTMLSelectElement;
+	select.textContent = '';
+	const none = document.createElement('option');
+	none.value = '';
+	none.textContent = '(no collection)';
+	select.appendChild(none);
+	for (const c of collections) {
+		const opt = document.createElement('option');
+		opt.value = c.id;
+		opt.textContent = c.name;
+		select.appendChild(opt);
+	}
+	const stored = (await browser.storage.local.get(LAST_COLLECTION_KEY))[LAST_COLLECTION_KEY] as
+		| string
+		| undefined;
+	select.value = collections.some((c) => c.id === stored) ? (stored as string) : '';
+}
+
+/** Capture stage: extract + lookup + preview. Save stage is separate. */
+async function runCapture(): Promise<void> {
 	setStatus('capturing…');
 	const extracted = await extractFromActiveTab();
 	const identifier = extracted?.identifier ?? detectIdentifier(window.location.href);
@@ -168,12 +233,47 @@ byId('capture').addEventListener('click', async () => {
 		]
 			.filter((part) => part !== '')
 			.join(' — ');
-		// One step: save (and attach the PDF) right after the lookup preview.
+		setStatus('captured — add tags/collection and save');
+	} catch (err) {
+		setStatus(err instanceof Error ? err.message : 'lookup failed');
+	}
+}
+
+byId('capture').addEventListener('click', () => void runCapture());
+
+byId('tagInput').addEventListener('keydown', (e: Event) => {
+	const key = (e as KeyboardEvent).key;
+	if (key === 'Enter' || key === ',') {
+		e.preventDefault();
+		addTag(inputValue('tagInput'));
+	}
+});
+
+byId('save').addEventListener('click', async () => {
+	const settings = await getSettings();
+	if (!settings.serverUrl || !settings.apiToken) return;
+	if (!currentDraft) {
+		setStatus('nothing captured yet');
+		return;
+	}
+	try {
 		setStatus('saving…');
+		const existing = (await listTags(settings.serverUrl, settings.apiToken)).tags;
+		const tagIds: string[] = [];
+		for (const name of tagNames) {
+			const hit = existing.find((t) => t.name.toLowerCase() === name.toLowerCase());
+			tagIds.push(hit ? hit.id : (await createTag(settings.serverUrl, settings.apiToken, name)).id);
+		}
 		const created = (await createReference(settings.serverUrl, settings.apiToken, {
 			...currentDraft,
-			citationKey: currentDraft.citationKey ?? fallbackKey(currentDraft, currentIdentifier)
+			citationKey: currentDraft.citationKey ?? fallbackKey(currentDraft, currentIdentifier),
+			tagIds
 		})) as { id: string; citationKey?: string };
+		const collectionId = (byId('collectionSelect') as HTMLSelectElement).value;
+		if (collectionId) {
+			await addToCollection(settings.serverUrl, settings.apiToken, collectionId, created.id);
+			await browser.storage.local.set({ [LAST_COLLECTION_KEY]: collectionId });
+		}
 		if (currentPdfUrl) {
 			setStatus('uploading PDF…');
 			const pdfResponse = await fetch(currentPdfUrl);
@@ -189,9 +289,11 @@ byId('capture').addEventListener('click', async () => {
 			}
 		}
 		setStatus(`saved ${created.citationKey ?? created.id}`);
+		tagNames = [];
+		renderTags();
 		currentDraft = null;
 		currentPdfUrl = null;
 	} catch (err) {
-		setStatus(err instanceof Error ? err.message : 'capture failed');
+		setStatus(err instanceof Error ? err.message : 'save failed');
 	}
 });
