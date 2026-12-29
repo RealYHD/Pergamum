@@ -6,12 +6,15 @@
  * (and everything cascading from it) is deleted afterwards.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from './db.js';
-import { user } from './db/schema.js';
+import { library, libraryMember, user } from './db/schema.js';
 import {
+	ForbiddenError,
 	LibraryNotFoundError,
 	getOrCreateDefaultLibrary,
+	requireRole,
+	resolveLibraryAccess,
 	resolveLibraryId
 } from './services/library.js';
 import {
@@ -88,6 +91,81 @@ describe('library', () => {
 		await expect(
 			resolveLibraryId({ id: TEST_USER_ID }, '00000000-0000-0000-0000-000000000000')
 		).rejects.toThrow(LibraryNotFoundError);
+	});
+});
+
+describe('library membership', () => {
+	const MEMBER_OWNER = 'pergamum-test-member-owner';
+	const MEMBER_VIEWER = 'pergamum-test-member-viewer';
+	const MEMBER_RACER = 'pergamum-test-member-racer';
+	let memberLibraryId: string;
+
+	beforeAll(async () => {
+		for (const [id, name] of [
+			[MEMBER_OWNER, 'Membership Owner'],
+			[MEMBER_VIEWER, 'Membership Viewer'],
+			[MEMBER_RACER, 'Membership Racer']
+		]) {
+			await db
+				.insert(user)
+				.values({ id, name, email: `${id}@example.invalid`, emailVerified: true })
+				.onConflictDoNothing();
+		}
+		const lib = await getOrCreateDefaultLibrary(MEMBER_OWNER, 'Membership Library');
+		memberLibraryId = lib.id;
+	});
+
+	afterAll(async () => {
+		// Cascade: user -> library + library_member rows.
+		for (const id of [MEMBER_OWNER, MEMBER_VIEWER, MEMBER_RACER]) {
+			await db.delete(user).where(eq(user.id, id));
+		}
+	});
+
+	it("rejects a second user resolving the first user's library", async () => {
+		await expect(resolveLibraryAccess({ id: MEMBER_VIEWER }, memberLibraryId)).rejects.toThrow(
+			LibraryNotFoundError
+		);
+		await expect(resolveLibraryId({ id: MEMBER_VIEWER }, memberLibraryId)).rejects.toThrow(
+			LibraryNotFoundError
+		);
+	});
+
+	it('resolves a directly-inserted viewer membership and gates it with requireRole', async () => {
+		await db
+			.insert(libraryMember)
+			.values({ libraryId: memberLibraryId, userId: MEMBER_VIEWER, role: 'viewer' });
+		const access = await resolveLibraryAccess({ id: MEMBER_VIEWER }, memberLibraryId);
+		expect(access).toEqual({ libraryId: memberLibraryId, role: 'viewer' });
+		expect(() => requireRole(access, 'editor', 'owner')).toThrow(ForbiddenError);
+		expect(() => requireRole(access, 'viewer')).not.toThrow();
+	});
+
+	it('resolves an owner membership as owner', async () => {
+		const access = await resolveLibraryAccess({ id: MEMBER_OWNER }, memberLibraryId);
+		expect(access.role).toBe('owner');
+		expect(() => requireRole(access, 'owner')).not.toThrow();
+	});
+
+	it('creates exactly one library and one owner membership under concurrency', async () => {
+		const [a, b] = await Promise.all([
+			getOrCreateDefaultLibrary(MEMBER_RACER, 'Race Library'),
+			getOrCreateDefaultLibrary(MEMBER_RACER, 'Race Library')
+		]);
+		expect(a.id).toBe(b.id);
+
+		const libs = await db
+			.select({ id: library.id })
+			.from(library)
+			.where(eq(library.ownerId, MEMBER_RACER));
+		expect(libs).toHaveLength(1);
+
+		const members = await db
+			.select()
+			.from(libraryMember)
+			.where(and(eq(libraryMember.libraryId, a.id), eq(libraryMember.userId, MEMBER_RACER)));
+		expect(members).toHaveLength(1);
+		expect(members[0]?.role).toBe('owner');
 	});
 });
 

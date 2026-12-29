@@ -51,6 +51,34 @@ export const library = pgTable('library', {
 		.notNull()
 });
 
+/**
+ * Library membership (multi-user tenancy, Phase 1): access is resolved via
+ * this table (resolveLibraryAccess / requireRole), while `library.owner_id`
+ * stays the single-owner column for back-compat. `role` drives permissions:
+ * owner > editor > viewer.
+ */
+export const libraryMember = pgTable(
+	'library_member',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		libraryId: uuid('library_id')
+			.notNull()
+			.references(() => library.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		role: text('role', { enum: ['owner', 'editor', 'viewer'] })
+			.notNull()
+			.default('viewer'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [
+		uniqueIndex('library_member_library_user_idx').on(table.libraryId, table.userId),
+		index('library_member_user_idx').on(table.userId),
+		index('library_member_library_idx').on(table.libraryId)
+	]
+);
+
 export const reference = pgTable(
 	'reference',
 	{
