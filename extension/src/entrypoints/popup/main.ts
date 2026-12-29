@@ -50,7 +50,29 @@ function normalizeHost(raw: string): string {
 	return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-/** Device-style connect: start a challenge, open the approve tab, poll once. */
+/** Device-style connect: start a challenge, open the approve tab, poll. */
+const PENDING_KEY = 'pendingDevice';
+
+/** Poll until approved; persists across popup reopen (Edge closes the popup
+ *  when the approve tab takes focus, killing an in-popup-only loop). */
+async function pollForApproval(host: string, code: string): Promise<void> {
+	for (let attempt = 0; attempt < 300; attempt++) {
+		await new Promise((resolve) => setTimeout(resolve, 2000));
+		const poll = await fetch(`${host}/api/extension/device/poll?code=${encodeURIComponent(code)}`);
+		if (!poll.ok) continue;
+		const result = (await poll.json()) as { status?: string; pat?: string };
+		if (result.status === 'approved' && result.pat) {
+			await saveSettings(host, result.pat);
+			await browser.storage.local.remove(PENDING_KEY);
+			setView('capture', host);
+			setStatus('connected');
+			return;
+		}
+	}
+	await browser.storage.local.remove(PENDING_KEY);
+	setStatus('connection timed out — try again');
+}
+
 async function connect(host: string): Promise<void> {
 	setStatus('starting connection…');
 	const start = await fetch(`${host}/api/extension/device/start`, {
@@ -60,27 +82,23 @@ async function connect(host: string): Promise<void> {
 	if (!start.ok) throw new Error(`connect start failed: HTTP ${start.status}`);
 	const { code, verificationUrl } = (await start.json()) as { code: string; verificationUrl: string };
 	await browser.tabs.create({ url: verificationUrl });
+	await browser.storage.local.set({ [PENDING_KEY]: { code, host } });
 	setStatus('approve the request in the opened tab…');
-	for (let attempt = 0; attempt < 300; attempt++) {
-		await new Promise((resolve) => setTimeout(resolve, 2000));
-		const poll = await fetch(`${host}/api/extension/device/poll?code=${encodeURIComponent(code)}`);
-		if (!poll.ok) continue;
-		const result = (await poll.json()) as { status?: string; pat?: string };
-		if (result.status === 'approved' && result.pat) {
-			await saveSettings(host, result.pat);
-			setView('capture', host);
-			setStatus('connected');
-			return;
-		}
-	}
-	setStatus('connection timed out — try again');
+	await pollForApproval(host, code);
 }
 
 void (async () => {
 	const settings = await getSettings();
 	(byId('serverUrl') as HTMLInputElement).value = settings.serverUrl;
 	(byId('token') as HTMLInputElement).value = settings.apiToken;
-	if (settings.serverUrl && settings.apiToken) setView('capture', settings.serverUrl);
+	const pending = (await browser.storage.local.get(PENDING_KEY))[PENDING_KEY] as
+		| { code: string; host: string }
+		| undefined;
+	if (pending) {
+		setView('setup');
+		setStatus('approve the request in the opened tab…');
+		void pollForApproval(pending.host, pending.code);
+	} else if (settings.serverUrl && settings.apiToken) setView('capture', settings.serverUrl);
 	else setView('setup');
 })();
 

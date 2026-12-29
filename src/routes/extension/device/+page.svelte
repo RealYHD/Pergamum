@@ -33,7 +33,7 @@
 	<h1 class="text-lg font-semibold">Connect browser extension</h1>
 	{#if phase === 'approved'}
 		<p class="text-sm text-muted-foreground">
-			Approved. Return to the browser — the extension picks the connection up automatically.
+			Approved. You can close this tab — the extension picks the connection up automatically.
 		</p>
 	{:else if data.code === ''}
 		<p class="text-sm text-muted-foreground">Missing device code.</p>
