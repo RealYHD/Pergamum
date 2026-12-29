@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { auth } from '#lib/auth.js';
+import { isSignupClosed } from '#lib/auth.js';
 import { db } from '#lib/server/db.js';
 import { user } from '#lib/server/db/schema.js';
 import { verifyToken } from '#lib/server/services/tokens.js';
@@ -39,6 +40,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const isApi = event.url.pathname.startsWith('/api/');
 	const origin = event.request.headers.get('origin');
 	const corsOrigin = isApi && extensionOriginAllowed(origin) ? origin : null;
+
+	// Sign-up edge gate: public registration is closed once OIDC is the
+	// production path (isSignupClosed); password sign-IN stays open.
+	if (event.url.pathname.startsWith('/api/auth/sign-up') && isSignupClosed()) {
+		return new Response(
+			JSON.stringify({ message: 'Sign-up is disabled on this instance', code: 'SIGNUP_DISABLED' }),
+			{
+				status: 403,
+				headers: { 'content-type': 'application/json' }
+			}
+		);
+	}
 
 	if (event.request.method === 'OPTIONS' && isApi) {
 		return new Response(null, { status: 204, headers: corsHeaders(corsOrigin) });

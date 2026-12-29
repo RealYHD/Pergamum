@@ -1,54 +1,20 @@
 <script lang="ts">
 	import type { ReferenceInput, TagSummary } from '#lib/api.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import TagPicker from './tag-picker.svelte';
 
+	// The parent owns the draft: one deep $state object bound in place.
+	// Mutating it updates the parent's reactive reference (Svelte 5 idiom),
+	// so no onChange callback and no effects are needed here.
 	let {
 		tags,
-		value,
-		onChange
+		value
 	}: {
 		tags: TagSummary[];
 		value: ReferenceInput;
-		onChange: (v: ReferenceInput) => void;
 	} = $props();
 
-	let v = $state<ReferenceInput>({ ...value });
-	if (!v.tagIds) v.tagIds = [];
-	$effect(() => {
-		onChange(v);
-	});
-
-	let authors = $state<string[]>(v.authors ?? []);
-	let extra = $state<Record<string, string>>(v.extra ?? {});
-
-	$effect(() => {
-		v.authors = authors;
-		v.extra = extra;
-	});
-
-	function addAuthor() {
-		authors = [...authors, ''];
-	}
-	function removeAuthor(i: number) {
-		authors = authors.filter((_, idx) => idx !== i);
-	}
-
-	function addExtra() {
-		extra = { ...extra, '': '' };
-	}
-	function removeExtra(key: string) {
-		const rest: Record<string, string> = {};
-		for (const [k, val] of Object.entries(extra)) if (k !== key) rest[k] = val;
-		extra = rest;
-	}
-	function updateExtra(oldKey: string, newKey: string, val: string) {
-		const rest: Record<string, string> = {};
-		for (const [k, v] of Object.entries(extra)) if (k !== oldKey) rest[k] = v;
-		extra = { ...rest, [newKey]: val };
-	}
-
-	const field =
-		'w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 	const label = 'grid gap-1.5 text-sm font-medium';
 	const subtle = 'text-sm text-muted-foreground underline-offset-2 hover:underline';
 </script>
@@ -57,80 +23,108 @@
 	<div class="grid gap-3 md:grid-cols-3">
 		<label class={label}>
 			Citation key
-			<input data-testid="editor-key" bind:value={v.citationKey} class={field} />
+			<Input data-testid="editor-key" bind:value={value.citationKey} />
 		</label>
 		<label class={label}>
 			Type
-			<input data-testid="editor-type" bind:value={v.entryType} class={field} />
+			<Input data-testid="editor-type" bind:value={value.entryType} />
 		</label>
 		<label class={label}>
 			Title
-			<input data-testid="editor-title" bind:value={v.title} class={field} />
+			<Input data-testid="editor-title" bind:value={value.title} />
 		</label>
 		<label class="grid gap-1.5 text-sm font-medium md:col-span-3">
 			Abstract
-			<textarea
+			<Textarea
 				data-testid="editor-abstract"
-				bind:value={v.abstract}
-				rows="3"
-				class="{field} resize-y"></textarea>
+				bind:value={value.abstract}
+				rows={3}
+				class="resize-y"
+			/>
 		</label>
 	</div>
 
 	<div class="grid gap-2">
 		<span class="text-sm font-medium">Authors</span>
-		<button type="button" data-testid="author-add" onclick={addAuthor} class={subtle}>
+		<button
+			type="button"
+			data-testid="author-add"
+			onclick={() => (value.authors = [...value.authors!, ''])}
+			class={subtle}
+		>
 			Add author
 		</button>
-		{#each authors.keys() as i (i)}
+		{#each value.authors!.keys() as i (i)}
 			<div data-testid="author-row" class="flex gap-2">
-				<input bind:value={authors[i]} class="{field} flex-1" />
-				<button type="button" onclick={() => removeAuthor(i)} class={subtle}>remove</button>
+				<Input bind:value={value.authors![i]} class="flex-1" />
+				<button
+					type="button"
+					onclick={() => (value.authors = value.authors!.filter((_, idx) => idx !== i))}
+					class={subtle}
+				>
+					remove
+				</button>
 			</div>
 		{/each}
 	</div>
 
 	<div class="grid grid-cols-2 gap-2">
-		<input placeholder="year" type="number" bind:value={v.year} class={field} />
-		<input placeholder="date" bind:value={v.date} class={field} />
-		<input placeholder="journal" bind:value={v.journal} class={field} />
-		<input placeholder="booktitle" bind:value={v.booktitle} class={field} />
-		<input placeholder="publisher" bind:value={v.publisher} class={field} />
-		<input placeholder="volume" bind:value={v.volume} class={field} />
-		<input placeholder="issue" bind:value={v.issue} class={field} />
-		<input placeholder="pages" bind:value={v.pages} class={field} />
-		<input placeholder="edition" bind:value={v.edition} class={field} />
-		<input placeholder="doi" bind:value={v.doi} class={field} />
-		<input placeholder="url" bind:value={v.url} class={field} />
-		<input placeholder="isbn" bind:value={v.isbn} class={field} />
-		<input placeholder="issn" bind:value={v.issn} class={field} />
-		<input placeholder="keywords" bind:value={v.keywords} class={field} />
-		<input placeholder="language" bind:value={v.language} class={field} />
+		<Input placeholder="year" type="number" bind:value={value.year} />
+		<Input placeholder="date" bind:value={value.date} />
+		<Input placeholder="journal" bind:value={value.journal} />
+		<Input placeholder="booktitle" bind:value={value.booktitle} />
+		<Input placeholder="publisher" bind:value={value.publisher} />
+		<Input placeholder="volume" bind:value={value.volume} />
+		<Input placeholder="issue" bind:value={value.issue} />
+		<Input placeholder="pages" bind:value={value.pages} />
+		<Input placeholder="edition" bind:value={value.edition} />
+		<Input placeholder="doi" bind:value={value.doi} />
+		<Input placeholder="url" bind:value={value.url} />
+		<Input placeholder="isbn" bind:value={value.isbn} />
+		<Input placeholder="issn" bind:value={value.issn} />
+		<Input placeholder="keywords" bind:value={value.keywords} />
+		<Input placeholder="language" bind:value={value.language} />
 	</div>
 
 	<label class="grid gap-1.5 text-sm font-medium">
 		Tags
-		<TagPicker {tags} bind:selected={v.tagIds} />
+		<TagPicker {tags} bind:selected={value.tagIds} />
 	</label>
 
 	<div class="grid gap-2">
 		<span class="text-sm font-medium">Extra</span>
-		<button type="button" data-testid="extra-add" onclick={addExtra} class={subtle}>
+		<button
+			type="button"
+			data-testid="extra-add"
+			onclick={() => (value.extra = { ...value.extra, '': '' })}
+			class={subtle}
+		>
 			Add extra
 		</button>
-		{#each Object.entries(extra) as [k] (k)}
+		{#each Object.entries(value.extra!) as [k] (k)}
 			<div data-testid="extra-row" class="flex gap-2">
-				<input
+				<Input
 					value={k}
-					oninput={(e) => updateExtra(k, (e.target as HTMLInputElement).value, extra[k])}
-					class="{field} flex-1"
+					oninput={(e: Event) => {
+						const next = (e.currentTarget as HTMLInputElement).value;
+						const rest: Record<string, string> = {};
+						for (const [key, v] of Object.entries(value.extra!)) if (key !== k) rest[key] = v;
+						value.extra = { ...rest, [next]: rest[k] };
+					}}
+					class="flex-1"
 				/>
-				<input
-					value={extra[k]}
-					oninput={(e) => updateExtra(k, k, (e.target as HTMLInputElement).value)}
-					class="{field} flex-1"
-				/>
-				<button type="button" onclick={() => removeExtra(k)} class={subtle}>remove</button>
+				<Input bind:value={value.extra![k]} class="flex-1" />
+				<button
+					type="button"
+					onclick={() => {
+						const rest: Record<string, string> = {};
+						for (const [key, v] of Object.entries(value.extra!)) if (key !== k) rest[key] = v;
+						value.extra = rest;
+					}}
+					class={subtle}
+				>
+					remove
+				</button>
 			</div>
 		{/each}
 	</div>

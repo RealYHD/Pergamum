@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pergamum
+  namespace: pergamum
+  labels:
+    app: pergamum
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pergamum
+  template:
+    metadata:
+      labels:
+        app: pergamum
+    spec:
+      # Pinned so the RWO attachments volume and the backup CronJob co-schedule.
+      nodeSelector:
+        kubernetes.io/hostname: realyhd-shared-42cf4a9b53f47ec5
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: pergamum
+          image: ghcr.io/realyhd/pergamum:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PERGAMUM_BASE_URL
+              value: https://pergamum.realyhd.me
+            - name: ATTACHMENT_DIR
+              value: /data/attachments
+            - name: OIDC_ISSUER
+              value: https://auth.realyhd.me/auth/realms/master
+            - name: OIDC_CLIENT_ID
+              value: pergamum
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: pergamum-secrets
+                  key: database-url
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: pergamum-secrets
+                  key: better-auth-secret
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: pergamum-secrets
+                  key: oidc-client-secret
+          volumeMounts:
+            - name: attachments
+              mountPath: /data/attachments
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: attachments
+          persistentVolumeClaim:
+            claimName: pergamum-attachments
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pergamum-attachments
+  namespace: pergamum
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: hcloud-volumes
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pergamum
+  namespace: pergamum
+spec:
+  selector:
+    app: pergamum
+  ports:
+    - port: 3000
+      targetPort: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pergamum
+  namespace: pergamum
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - pergamum.realyhd.me
+      secretName: pergamum-tls
+  rules:
+    - host: pergamum.realyhd.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pergamum
+                port:
+                  number: 3000

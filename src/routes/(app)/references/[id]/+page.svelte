@@ -15,7 +15,7 @@
 		citationKey: ref.citationKey,
 		entryType: ref.entryType,
 		title: ref.title,
-		authors: ref.authors,
+		authors: ref.authors ?? [],
 		year: ref.year,
 		date: ref.date,
 		journal: ref.journal,
@@ -32,13 +32,11 @@
 		abstract: ref.abstract,
 		keywords: ref.keywords,
 		language: ref.language,
-		extra: ref.extra,
+		extra: ref.extra ?? {},
 		tagIds: (ref.tags ?? []).map((t: { id: string }) => t.id)
 	});
-	let formValue = $state(value);
-
 	async function save() {
-		await api.updateReference(ref.id, formValue);
+		await api.updateReference(ref.id, value);
 		await goto('/library');
 	}
 
@@ -50,17 +48,11 @@
 </script>
 
 <div class="max-w-5xl space-y-4 p-4">
-	<ReferenceForm
-		tags={data.tags}
-		{value}
-		onChange={(v: ReferenceInput) => {
-			formValue = v;
-		}}
-	/>
+	<ReferenceForm tags={data.tags} {value} />
 	<CollectionMembership collections={data.collections} referenceId={ref.id} />
 	<AttachmentPanel referenceId={ref.id} />
 
-	<div class="flex gap-2">
+	<div class="flex flex-wrap gap-2">
 		<Button data-testid="editor-save" onclick={save}>Save</Button>
 		<Button variant="destructive" data-testid="editor-delete" onclick={del}>Delete</Button>
 	</div>

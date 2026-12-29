@@ -1,7 +1,10 @@
 <script lang="ts">
+	import type { PageProps } from './$types';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
+
+	let { data }: PageProps = $props();
 	import { Button } from '#lib/components/ui/button/index.js';
 	import {
 		Card,
@@ -18,6 +21,7 @@
 	let password = $state('');
 	let name = $state('');
 	let error = $state<string | null>(null);
+	let errorCode = $state<string | null>(null);
 	let busy = $state(false);
 
 	// Hydration marker for E2E: onMount only runs client-side.
@@ -28,13 +32,16 @@
 	async function submit() {
 		busy = true;
 		error = null;
+		errorCode = null;
 		try {
 			const result =
 				mode === 'signin'
 					? await authClient.signIn.email({ email, password })
 					: await authClient.signUp.email({ email, password, name: name || email });
-			if (result.error) error = result.error.message ?? 'authentication failed';
-			else await goto('/library');
+			if (result.error) {
+				error = result.error.message ?? 'authentication failed';
+				errorCode = result.error.code ?? null;
+			} else await goto('/library');
 		} finally {
 			busy = false;
 		}
@@ -43,20 +50,32 @@
 	async function signInWithOidc() {
 		busy = true;
 		error = null;
+		errorCode = null;
 		try {
-			// The generic-OAuth client plugin is absent in this better-auth
-			// version; the base client only exposes oauth2 when the server
-			// plugin is reachable. Guard so the button degrades honestly.
-			const signIn = authClient.signIn as unknown as {
-				oauth2?: (opts: { provider: string; callbackURL: string }) => Promise<unknown>;
-			};
-			if (typeof signIn.oauth2 !== 'function') {
-				error = 'OIDC sign-in is not configured on this client';
+			// better-auth 1.x: the base client's signIn.oauth2 posts to
+			// /sign-in/oauth2, but the genericOAuth server plugin only registers
+			// the core /sign-in/social endpoint (verified against the live pod:
+			// the oauth2 route 404s). Call the real endpoint and follow the
+			// returned authorize URL ourselves; the server sets the state/PKCE
+			// cookies on that response.
+			const res = await fetch('/api/auth/sign-in/social', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ provider: 'keycloak', callbackURL: '/library' })
+			});
+			const data = (await res.json()) as { url?: string; code?: string; message?: string };
+			if (!res.ok || !data.url) {
+				// Never swallow: friendly line for the user, status+code for devs.
+				error =
+					'Could not start single sign-on. Please try again, or check that the identity provider is reachable.';
+				errorCode = `${res.status}${data.code ? ` · ${data.code}` : ''}`;
 				return;
 			}
-			await signIn.oauth2({ provider: 'keycloak', callbackURL: '/library' });
+			window.location.assign(data.url);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'OIDC sign-in failed';
+			error =
+				'Could not start single sign-on. Please try again, or check that the identity provider is reachable.';
+			errorCode = err instanceof Error ? err.message : 'network error';
 		} finally {
 			busy = false;
 		}
@@ -104,19 +123,28 @@
 					/>
 				</div>
 				{#if error}
-					<p class="text-sm text-destructive" data-testid="login-error">{error}</p>
+					<div class="grid gap-1" data-testid="login-error" role="alert">
+						<p class="text-sm text-destructive">{error}</p>
+						{#if errorCode}
+							<p class="font-mono text-xs text-muted-foreground" data-testid="login-error-code">
+								{errorCode}
+							</p>
+						{/if}
+					</div>
 				{/if}
 				<Button type="submit" data-testid="login-submit" disabled={busy}>
 					{mode === 'signin' ? 'Sign in' : 'Sign up'}
 				</Button>
 			</form>
-			<Button
-				variant="outline"
-				data-testid="signup-toggle"
-				onclick={() => (mode = mode === 'signin' ? 'signup' : 'signin')}
-			>
-				{mode === 'signin' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
-			</Button>
+			{#if data.allowSignup}
+				<Button
+					variant="outline"
+					data-testid="signup-toggle"
+					onclick={() => (mode = mode === 'signin' ? 'signup' : 'signin')}
+				>
+					{mode === 'signin' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
+				</Button>
+			{/if}
 			<Button variant="outline" data-testid="oidc-button" onclick={signInWithOidc}>
 				Sign in with OIDC
 			</Button>

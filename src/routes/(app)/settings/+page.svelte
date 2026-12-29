@@ -2,6 +2,8 @@
 	import type { PageProps } from './$types';
 	import type { TokenSummary } from '#lib/api.js';
 	import * as api from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 
 	let { data }: PageProps = $props();
 	let tokens = $state<TokenSummary[]>(data.tokens);
@@ -52,21 +54,16 @@
 			Tokens authenticate the browser extension and, later, the LibreOffice extension. The plaintext
 			is shown once at creation; only a hash is stored server-side.
 		</p>
-		<div class="flex gap-2">
-			<input
+		<div class="flex flex-wrap gap-2">
+			<Input
 				data-testid="settings-token-create-input"
 				bind:value={newName}
 				placeholder="Token name (e.g. desktop browser)"
-				class="border px-2 py-1"
+				class="max-w-xs"
 			/>
-			<button
-				data-testid="settings-token-create-submit"
-				onclick={create}
-				disabled={busy}
-				class="border px-2 py-1"
-			>
+			<Button data-testid="settings-token-create-submit" onclick={create} disabled={busy} size="sm">
 				Create
-			</button>
+			</Button>
 		</div>
 		{#if plaintext}
 			<p data-testid="settings-token-plaintext" class="border p-2 font-mono text-sm">

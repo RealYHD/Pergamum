@@ -1,11 +1,29 @@
 <!DOCTYPE html>
-<html><body>
-<input data-testid="popup-server-url" id="serverUrl"/>
-<input data-testid="popup-token" id="token"/>
-<button data-testid="popup-save-settings" id="saveSettings">Save</button>
-<button data-testid="popup-capture" id="capture">Capture</button>
-<div data-testid="popup-preview" id="preview"></div>
-<button data-testid="popup-save" id="save">Save Ref</button>
-<div data-testid="popup-status" id="status"></div>
-<script type="module" src="./main.ts"></script>
-</body></html>
+<html>
+	<body style="min-width: 280px; font-family: system-ui; padding: 8px">
+		<div id="setupView">
+			<input
+				data-testid="popup-server-url"
+				id="serverUrl"
+				placeholder="https://pergamum.realyhd.me"
+				style="width: 100%"
+			/>
+			<button data-testid="popup-connect" id="connect" style="margin-top: 6px; width: 100%">
+				Connect
+			</button>
+		</div>
+		<div id="captureView" hidden>
+			<div data-testid="popup-host" id="hostLabel" style="font-size: 12px; opacity: 0.7"></div>
+			<button data-testid="popup-capture" id="capture" style="width: 100%">Capture</button>
+			<div data-testid="popup-preview" id="preview"></div>
+			<button data-testid="popup-save" id="save" style="width: 100%">Save Ref</button>
+			<details>
+				<summary style="font-size: 12px">Advanced (manual token)</summary>
+				<input data-testid="popup-token" id="token" style="width: 100%" />
+				<button data-testid="popup-save-settings" id="saveSettings">Save</button>
+			</details>
+		</div>
+		<div data-testid="popup-status" id="status" style="margin-top: 6px; font-size: 12px"></div>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

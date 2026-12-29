@@ -38,6 +38,11 @@ import {
 } from './services/attachments.js';
 import { currentVersion, getChanges } from './services/delta.js';
 import { isUniqueViolation } from './api-guard.js';
+import {
+	approveDeviceChallenge,
+	pollDeviceChallenge,
+	startDeviceChallenge
+} from './services/extension-device.js';
 
 const TEST_USER_ID = 'pergamum-test-user';
 let libraryId: string;
@@ -242,5 +247,159 @@ describe('delta (change_log)', () => {
 		expect(await getChanges(libraryId, latest)).toHaveLength(0);
 
 		await deleteReference(libraryId, ref.id);
+	});
+});
+
+describe('reference lifecycle: add / edit / remove', () => {
+	it('adds a reference with every editable group', async () => {
+		const [tagA, tagB] = await Promise.all([
+			createTag(libraryId, { name: 'lc:systematic' }),
+			createTag(libraryId, { name: 'lc:open-access' })
+		]);
+		const col = await createCollection(libraryId, { name: 'Lifecycle' });
+
+		const created = await createReference(libraryId, {
+			citationKey: 'lc:add2026',
+			entryType: 'article',
+			title: 'Lifecycle add',
+			authors: ['H Deng', 'Y Liu'],
+			year: 2026,
+			journal: 'J Testing',
+			doi: '10.9999/lc.add',
+			keywords: 'lc',
+			extra: { custom: 'one' },
+			tagIds: [tagA.id, tagB.id]
+		});
+		await addReferenceToCollection(libraryId, col.id, created.id);
+
+		const fetched = await getReference(libraryId, created.id);
+		expect(fetched?.authors).toEqual(['H Deng', 'Y Liu']);
+		expect(fetched?.extra).toEqual({ custom: 'one' });
+		expect((fetched?.tags ?? []).map((t) => t.name).sort()).toEqual([
+			'lc:open-access',
+			'lc:systematic'
+		]);
+		expect(
+			(await listCollectionReferences(libraryId, col.id)).map((r) => r.reference.id)
+		).toContain(created.id);
+	});
+
+	it('edits each editable group independently', async () => {
+		const [tagA, tagB, tagC] = await Promise.all([
+			createTag(libraryId, { name: 'lc:edit-a' }),
+			createTag(libraryId, { name: 'lc:edit-b' }),
+			createTag(libraryId, { name: 'lc:edit-c' })
+		]);
+		const created = await createReference(libraryId, {
+			citationKey: 'lc:edit2026',
+			title: 'Lifecycle edit',
+			authors: ['A One'],
+			year: 2020,
+			extra: { old: 'x' },
+			tagIds: [tagA.id, tagB.id]
+		});
+
+		// metadata fields
+		let edited = await updateReference(libraryId, created.id, {
+			year: 2021,
+			journal: 'J Edited',
+			doi: '10.9999/lc.edit'
+		});
+		expect(edited?.year).toBe(2021);
+		expect(edited?.journal).toBe('J Edited');
+
+		// authors replace
+		edited = await updateReference(libraryId, created.id, { authors: ['B Two'] });
+		expect(edited?.authors).toEqual(['B Two']);
+
+		// extra replace + key rename in one patch
+		edited = await updateReference(libraryId, created.id, {
+			extra: { new: 'y' },
+			citationKey: 'lc:edit2026v2'
+		});
+		expect(edited?.extra).toEqual({ new: 'y' });
+		expect(edited?.citationKey).toBe('lc:edit2026v2');
+
+		// tag assignment replace: drop B, add C
+		await updateReference(libraryId, created.id, { tagIds: [tagA.id, tagC.id] });
+		const retagged = await getReference(libraryId, created.id);
+		expect((retagged?.tags ?? []).map((t) => t.name).sort()).toEqual(['lc:edit-a', 'lc:edit-c']);
+
+		// collection membership add then remove
+		const col = await createCollection(libraryId, { name: 'Lifecycle edit' });
+		await addReferenceToCollection(libraryId, col.id, created.id);
+		expect(
+			(await listCollectionReferences(libraryId, col.id)).map((r) => r.reference.id)
+		).toContain(created.id);
+		await removeReferenceFromCollection(libraryId, col.id, created.id);
+		expect(
+			(await listCollectionReferences(libraryId, col.id)).map((r) => r.reference.id)
+		).not.toContain(created.id);
+
+		await deleteReference(libraryId, created.id);
+		await deleteCollection(libraryId, col.id);
+		await Promise.all([
+			deleteTag(libraryId, tagA.id),
+			deleteTag(libraryId, tagB.id),
+			deleteTag(libraryId, tagC.id)
+		]);
+	});
+
+	it('rejects an edit that collides with another citation key', async () => {
+		const a = await createReference(libraryId, { citationKey: 'lc:collide-a', title: 'A' });
+		const b = await createReference(libraryId, { citationKey: 'lc:collide-b', title: 'B' });
+		await expect(
+			updateReference(libraryId, a.id, { citationKey: 'lc:collide-b' })
+		).rejects.toThrow();
+		expect(isUniqueViolation).toBeTypeOf('function');
+		await deleteReference(libraryId, a.id);
+		await deleteReference(libraryId, b.id);
+	});
+
+	it('removes a reference and cascades memberships and tag links', async () => {
+		const tag = await createTag(libraryId, { name: 'lc:del' });
+		const col = await createCollection(libraryId, { name: 'Lifecycle del' });
+		const created = await createReference(libraryId, {
+			citationKey: 'lc:del2026',
+			title: 'Lifecycle delete',
+			tagIds: [tag.id]
+		});
+		await addReferenceToCollection(libraryId, col.id, created.id);
+
+		expect(await deleteReference(libraryId, created.id)).toBe(true);
+		expect(await deleteReference(libraryId, created.id)).toBe(false);
+		expect(await getReference(libraryId, created.id)).toBeNull();
+		expect(
+			(await listCollectionReferences(libraryId, col.id)).map((r) => r.reference.id)
+		).not.toContain(created.id);
+		const after = await getReference(libraryId, created.id);
+		expect(after).toBeNull();
+
+		// delete is recorded in the delta log
+		const changes = await getChanges(libraryId, 0);
+		expect(
+			changes.some(
+				(c) => c.entityType === 'reference' && c.entityId === created.id && c.op === 'delete'
+			)
+		).toBe(true);
+
+		await deleteCollection(libraryId, col.id);
+		await deleteTag(libraryId, tag.id);
+	});
+});
+
+describe('extension device connect', () => {
+	it('polls pending until approval, mints the PAT exactly once', async () => {
+		const { code } = await startDeviceChallenge('https://pergamum.example');
+		expect(await pollDeviceChallenge(code)).toEqual({ status: 'pending' });
+
+		await expect(approveDeviceChallenge(code, 'no-such-user')).rejects.toThrow(); // FK rejects
+		expect(await approveDeviceChallenge(code, TEST_USER_ID)).toBe(true);
+		expect(await approveDeviceChallenge(code, TEST_USER_ID)).toBe(false); // spent
+
+		const first = await pollDeviceChallenge(code);
+		expect(first.status).toBe('approved');
+		expect(first.pat?.startsWith('pgt_')).toBe(true);
+		expect(await pollDeviceChallenge(code)).toEqual({ status: 'pending' }); // consumed
 	});
 });

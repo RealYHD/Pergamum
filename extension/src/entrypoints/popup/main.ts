@@ -38,17 +38,71 @@ let currentDraft: LookupDraft | null = null;
 let currentPdfUrl: string | null = null;
 let currentIdentifier: string | null = null;
 
-/** Mirror the web capture key: sanitized seed + year when lookup has none. */
-function fallbackKey(draft: LookupDraft, identifier: string | null): string {
-	const seed = (draft.doi ?? draft.url ?? identifier ?? 'pergamum') as string;
-	return `${seed.toLowerCase().replace(/[^a-z0-9]/g, '')}${draft.year ?? ''}`;
+function setView(mode: 'setup' | 'capture', host = ''): void {
+	(byId('setupView') as HTMLElement).hidden = mode !== 'setup';
+	(byId('captureView') as HTMLElement).hidden = mode !== 'capture';
+	if (mode === 'capture') byId('hostLabel').textContent = host;
+}
+
+function normalizeHost(raw: string): string {
+	const trimmed = raw.trim().replace(/\/+$/, '');
+	if (!trimmed) return '';
+	return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+/** Device-style connect: start a challenge, open the approve tab, poll once. */
+async function connect(host: string): Promise<void> {
+	setStatus('starting connection…');
+	const start = await fetch(`${host}/api/extension/device/start`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' }
+	});
+	if (!start.ok) throw new Error(`connect start failed: HTTP ${start.status}`);
+	const { code, verificationUrl } = (await start.json()) as { code: string; verificationUrl: string };
+	await browser.tabs.create({ url: verificationUrl });
+	setStatus('approve the request in the opened tab…');
+	for (let attempt = 0; attempt < 300; attempt++) {
+		await new Promise((resolve) => setTimeout(resolve, 2000));
+		const poll = await fetch(`${host}/api/extension/device/poll?code=${encodeURIComponent(code)}`);
+		if (!poll.ok) continue;
+		const result = (await poll.json()) as { status?: string; pat?: string };
+		if (result.status === 'approved' && result.pat) {
+			await saveSettings(host, result.pat);
+			setView('capture', host);
+			setStatus('connected');
+			return;
+		}
+	}
+	setStatus('connection timed out — try again');
 }
 
 void (async () => {
 	const settings = await getSettings();
 	(byId('serverUrl') as HTMLInputElement).value = settings.serverUrl;
 	(byId('token') as HTMLInputElement).value = settings.apiToken;
+	if (settings.serverUrl && settings.apiToken) setView('capture', settings.serverUrl);
+	else setView('setup');
 })();
+
+byId('connect').addEventListener('click', async () => {
+	const host = normalizeHost(inputValue('serverUrl'));
+	if (!host) {
+		setStatus('enter the Pergamum host first');
+		return;
+	}
+	(byId('serverUrl') as HTMLInputElement).value = host;
+	try {
+		await connect(host);
+	} catch (err) {
+		setStatus(err instanceof Error ? err.message : 'connect failed');
+	}
+});
+
+/** Mirror the web capture key: sanitized seed + year when lookup has none. */
+function fallbackKey(draft: LookupDraft, identifier: string | null): string {
+	const seed = (draft.doi ?? draft.url ?? identifier ?? 'pergamum') as string;
+	return `${seed.toLowerCase().replace(/[^a-z0-9]/g, '')}${draft.year ?? ''}`;
+}
 
 byId('saveSettings').addEventListener('click', async () => {
 	await saveSettings(inputValue('serverUrl'), inputValue('token'));

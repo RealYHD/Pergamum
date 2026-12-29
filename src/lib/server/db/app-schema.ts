@@ -17,6 +17,7 @@ import {
 	bigserial,
 	customType,
 	type AnyPgColumn,
+	boolean,
 	index,
 	integer,
 	jsonb,
@@ -271,6 +272,20 @@ export const apiToken = pgTable(
 	},
 	(table) => [uniqueIndex('api_token_token_hash_idx').on(table.tokenHash)]
 );
+
+/**
+ * Device-style connect challenges for the browser extension: the popup
+ * starts a challenge, the user approves it in a signed-in web tab, and the
+ * extension's poll consumes it exactly once (minting the PAT at that point,
+ * so no plaintext ever persists here).
+ */
+export const extensionDevice = pgTable('extension_device', {
+	code: text('code').primaryKey(),
+	userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+	expiresAt: timestamp('expires_at').notNull(),
+	approvedAt: timestamp('approved_at'),
+	consumed: boolean('consumed').notNull().default(false)
+});
 
 export const attachmentRelations = relations(attachment, ({ one }) => ({
 	reference: one(reference, {
