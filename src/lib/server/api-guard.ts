@@ -24,6 +24,14 @@ export function notFound(message = 'not found'): Response {
 	return json({ error: message }, { status: 404 });
 }
 
+export function tooLarge(message: string): Response {
+	return json({ error: message }, { status: 413 });
+}
+
+export function typeNotAllowed(message: string): Response {
+	return json({ error: message }, { status: 415 });
+}
+
 /**
  * Postgres unique_violation (23505) — routes map it to 409. Robust across
  * error shapes: raw driver errors, wrapped errors (cause chain), or the

@@ -14,7 +14,12 @@ import { lookup } from 'node:dns/promises';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db.js';
 import { reference } from '../db/schema.js';
-import { ReferenceNotFoundError, uploadAttachment } from './attachments.js';
+import {
+	AttachmentTooLargeError,
+	AttachmentTypeNotAllowedError,
+	ReferenceNotFoundError,
+	uploadAttachment
+} from './attachments.js';
 
 export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 30_000;
@@ -183,6 +188,11 @@ export async function fetchReferencePdf(
 				data
 			});
 		} catch (err) {
+			// A configured attachment limit is not a fetch failure: surface it
+			// directly instead of masking it as "could not fetch".
+			if (err instanceof AttachmentTooLargeError || err instanceof AttachmentTypeNotAllowedError) {
+				throw new PdfFetchError(err.message);
+			}
 			lastError = err;
 		}
 	}

@@ -1,8 +1,17 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { badRequest, notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
+import {
+	badRequest,
+	notFound,
+	requireUser,
+	tooLarge,
+	typeNotAllowed,
+	unauthorized
+} from '#lib/server/api-guard.js';
 import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
 import {
+	AttachmentTooLargeError,
+	AttachmentTypeNotAllowedError,
 	ReferenceNotFoundError,
 	listAttachments,
 	uploadAttachment
@@ -70,6 +79,8 @@ export const POST: RequestHandler = async (event) => {
 	} catch (err) {
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof ReferenceNotFoundError) return notFound('reference');
+		if (err instanceof AttachmentTooLargeError) return tooLarge(err.message);
+		if (err instanceof AttachmentTypeNotAllowedError) return typeNotAllowed(err.message);
 		throw err;
 	}
 };

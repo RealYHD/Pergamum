@@ -31,6 +31,9 @@ import {
 	removeReferenceFromCollection
 } from './services/collections.js';
 import {
+	AttachmentTooLargeError,
+	AttachmentTypeNotAllowedError,
+	attachmentLimits,
 	deleteAttachment,
 	getAttachmentForDownload,
 	listAttachments,
@@ -317,6 +320,57 @@ describe('attachments', () => {
 
 		await deleteReference(libraryId, refA.id);
 		await deleteReference(libraryId, refB.id);
+	});
+
+	it('enforces env-configured size and MIME-type limits', async () => {
+		const ref = await createReference(libraryId, { citationKey: 'test:limits' });
+		const content = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]);
+		const savedMax = process.env.ATTACHMENT_MAX_BYTES;
+		const savedTypes = process.env.ATTACHMENT_ALLOWED_MIME_TYPES;
+		try {
+			// Default: no allowlist, 50 MB cap.
+			delete process.env.ATTACHMENT_MAX_BYTES;
+			delete process.env.ATTACHMENT_ALLOWED_MIME_TYPES;
+			expect(attachmentLimits().allowedMimeTypes).toBeNull();
+			expect(attachmentLimits().maxBytes).toBe(50 * 1024 * 1024);
+
+			// Size cap.
+			process.env.ATTACHMENT_MAX_BYTES = '4';
+			await expect(
+				uploadAttachment(libraryId, ref.id, { filename: 'big.bin', data: content })
+			).rejects.toThrow(AttachmentTooLargeError);
+
+			// MIME allowlist (case-insensitive); unknown/missing types rejected.
+			delete process.env.ATTACHMENT_MAX_BYTES;
+			process.env.ATTACHMENT_ALLOWED_MIME_TYPES = 'application/pdf, text/plain';
+			await expect(
+				uploadAttachment(libraryId, ref.id, {
+					filename: 'notes.txt',
+					mimeType: 'TEXT/PLAIN',
+					data: content
+				})
+			).resolves.toBeTruthy();
+			await expect(
+				uploadAttachment(libraryId, ref.id, {
+					filename: 'pic.png',
+					mimeType: 'image/png',
+					data: content
+				})
+			).rejects.toThrow(AttachmentTypeNotAllowedError);
+			await expect(
+				uploadAttachment(libraryId, ref.id, { filename: 'no-type', data: content })
+			).rejects.toThrow(AttachmentTypeNotAllowedError);
+
+			// Invalid max falls back to the default.
+			process.env.ATTACHMENT_MAX_BYTES = 'not-a-number';
+			expect(attachmentLimits().maxBytes).toBe(50 * 1024 * 1024);
+		} finally {
+			if (savedMax === undefined) delete process.env.ATTACHMENT_MAX_BYTES;
+			else process.env.ATTACHMENT_MAX_BYTES = savedMax;
+			if (savedTypes === undefined) delete process.env.ATTACHMENT_ALLOWED_MIME_TYPES;
+			else process.env.ATTACHMENT_ALLOWED_MIME_TYPES = savedTypes;
+		}
+		await deleteReference(libraryId, ref.id);
 	});
 });
 
