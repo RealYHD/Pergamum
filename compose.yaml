@@ -8,7 +8,8 @@ services:
       POSTGRES_DB: pergamum
     ports:
       # Host 5432 is occupied on Gargantua; the dev stack uses 5433.
-      - '5433:5432'
+      # Bound to loopback only (security audit 2026-12-29) so it is not LAN-reachable.
+      - '127.0.0.1:5433:5432'
     volumes:
       # postgres:18+ expects the mount at /var/lib/postgresql (pg_ctlcluster layout),
       # NOT /var/lib/postgresql/data.

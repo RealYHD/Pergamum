@@ -43,9 +43,9 @@ spec:
             - name: ATTACHMENT_DIR
               value: /data/attachments
             - name: OIDC_ISSUER
-              value: https://auth.realyhd.me/auth/realms/master
+              value: https://realyhd.me/wenisch-tech/keystone-oidc
             - name: OIDC_CLIENT_ID
-              value: pergamum
+              value: client_d26a47340310c2bd58c5862f
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
