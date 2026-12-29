@@ -146,7 +146,19 @@ export function deleteAttachment(id: string): Promise<unknown> {
 }
 
 export function attachmentDownloadUrl(id: string): string {
+	return `/api/attachments/${id}?download=1`;
+}
+
+export function attachmentInlineUrl(id: string): string {
 	return `/api/attachments/${id}`;
+}
+
+/** Server-side PDF snapshot: fetch the reference's PDF (URL/DOI) and store it. */
+export function fetchPdf(referenceId: string, url?: string): Promise<AttachmentSummary> {
+	return request(`/api/references/${referenceId}/fetch-pdf`, {
+		method: 'POST',
+		body: JSON.stringify(url ? { url } : {})
+	});
 }
 
 export interface TokenSummary {

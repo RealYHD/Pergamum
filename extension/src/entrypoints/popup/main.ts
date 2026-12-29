@@ -10,6 +10,7 @@ import {
 	addToCollection
 } from '../../lib/api';
 import { detectIdentifier } from '../../lib/identifiers';
+import { fetchFirstPdf, pdfCandidates } from '../../lib/pdf';
 
 interface ExtractResult {
 	identifier: string | null;
@@ -274,21 +275,23 @@ byId('save').addEventListener('click', async () => {
 			await addToCollection(settings.serverUrl, settings.apiToken, collectionId, created.id);
 			await browser.storage.local.set({ [LAST_COLLECTION_KEY]: collectionId });
 		}
-		if (currentPdfUrl) {
+		// Fetch the PDF in this browser (institutional cookies included),
+		// then upload the bytes. A failed fetch must not lose the save.
+		const pdf = await fetchFirstPdf(
+			pdfCandidates({
+				pdfUrl: currentPdfUrl,
+				url: currentDraft.url ?? null,
+				doi: currentDraft.doi ?? null,
+				identifier: currentIdentifier
+			})
+		);
+		if (pdf) {
 			setStatus('uploading PDF…');
-			const pdfResponse = await fetch(currentPdfUrl);
-			if (pdfResponse.ok) {
-				const filename = currentPdfUrl.split('/').pop()?.split('?')[0] || 'paper.pdf';
-				await uploadAttachment(
-					settings.serverUrl,
-					settings.apiToken,
-					created.id,
-					await pdfResponse.blob(),
-					filename
-				);
-			}
+			await uploadAttachment(settings.serverUrl, settings.apiToken, created.id, pdf.blob, pdf.filename);
+			setStatus(`saved ${created.citationKey ?? created.id} (PDF attached)`);
+		} else {
+			setStatus(`saved ${created.citationKey ?? created.id} (PDF not fetched)`);
 		}
-		setStatus(`saved ${created.citationKey ?? created.id}`);
 		tagNames = [];
 		renderTags();
 		currentDraft = null;

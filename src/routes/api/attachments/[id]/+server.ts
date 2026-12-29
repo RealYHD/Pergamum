@@ -17,7 +17,12 @@ export const GET: RequestHandler = async (event) => {
 		return new Response(data, {
 			headers: {
 				'Content-Type': mimeType ?? 'application/octet-stream',
-				'Content-Disposition': `attachment; filename="${filename.replace(/"/g, '')}"`
+				// Inline by default so the browser's native viewer opens the
+				// file; ?download=1 forces a save (Download buttons use it).
+				'Content-Disposition':
+					event.url.searchParams.get('download') === '1'
+						? `attachment; filename="${filename.replace(/"/g, '')}"`
+						: `inline; filename="${filename.replace(/"/g, '')}"`
 			}
 		});
 	} catch (err) {

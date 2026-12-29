@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { attachmentDownloadUrl } from '#lib/api.js';
-	import PdfViewer from '#lib/components/pdf/pdf-viewer.svelte';
+	import { attachmentInlineUrl } from '#lib/api.js';
 
 	let { data }: { data: { attachment: { id: string; filename: string; mimeType: string } } } =
 		$props();
@@ -11,7 +10,13 @@
 </header>
 
 {#if data.attachment.mimeType === 'application/pdf'}
-	<PdfViewer url={attachmentDownloadUrl(data.attachment.id)} />
+	<!-- Native browser PDF viewer via inline serving — no pdf.js overlay. -->
+	<iframe
+		data-testid="pdf-frame"
+		title={data.attachment.filename}
+		src={attachmentInlineUrl(data.attachment.id)}
+		class="h-[calc(100vh-6rem)] w-full border-0"
+	></iframe>
 {:else}
-	<a href={attachmentDownloadUrl(data.attachment.id)}>Download</a>
+	<a href={attachmentInlineUrl(data.attachment.id)}>Download</a>
 {/if}
