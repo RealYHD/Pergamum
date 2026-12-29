@@ -53,7 +53,10 @@ function normalizeHost(raw: string): string {
 /** Device-style connect: start a challenge, open the approve tab, poll once. */
 async function connect(host: string): Promise<void> {
 	setStatus('starting connection…');
-	const start = await fetch(`${host}/api/extension/device/start`, { method: 'POST' });
+	const start = await fetch(`${host}/api/extension/device/start`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' }
+	});
 	if (!start.ok) throw new Error(`connect start failed: HTTP ${start.status}`);
 	const { code, verificationUrl } = (await start.json()) as { code: string; verificationUrl: string };
 	await browser.tabs.create({ url: verificationUrl });
