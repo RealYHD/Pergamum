@@ -27,23 +27,44 @@ export const GET: RequestHandler = async (event) => {
 
 export const POST: RequestHandler = async (event) => {
 	if (!requireUser(event.locals.user)) return unauthorized();
-	let form: FormData;
-	try {
-		form = await event.request.formData();
-	} catch {
-		return badRequest('multipart form data required');
+	// Two shapes: multipart (same-origin web UI) and JSON base64 (extension:
+	// SvelteKit's CSRF guard forbids cross-site multipart POSTs).
+	let filename = '';
+	let mimeType: string | null = null;
+	let data: Uint8Array;
+	const ctype = event.request.headers.get('content-type') ?? '';
+	if (ctype.includes('application/json')) {
+		const body = (await event.request.json()) as {
+			filename?: string;
+			mimeType?: string | null;
+			dataBase64?: string;
+		};
+		filename = body.filename ?? '';
+		mimeType = body.mimeType ?? null;
+		if (!filename || !body.dataBase64) return badRequest('filename and dataBase64 required');
+		data = new Uint8Array(Buffer.from(body.dataBase64, 'base64'));
+	} else {
+		let form: FormData;
+		try {
+			form = await event.request.formData();
+		} catch {
+			return badRequest('multipart form data required');
+		}
+		const file = form.get('file');
+		if (!(file instanceof File)) return badRequest('file field required');
+		filename = file.name;
+		mimeType = file.type || null;
+		data = new Uint8Array(await file.arrayBuffer());
 	}
-	const file = form.get('file');
-	if (!(file instanceof File)) return badRequest('file field required');
 	try {
 		const libraryId = await resolveLibraryId(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
 		const row = await uploadAttachment(libraryId, event.params.id, {
-			filename: file.name,
-			mimeType: file.type || null,
-			data: new Uint8Array(await file.arrayBuffer())
+			filename,
+			mimeType,
+			data
 		});
 		return json(row, { status: 201 });
 	} catch (err) {

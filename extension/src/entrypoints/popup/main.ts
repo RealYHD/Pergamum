@@ -156,6 +156,7 @@ byId('capture').addEventListener('click', async () => {
 	}
 	currentIdentifier = identifier;
 	try {
+		setStatus('looking up…');
 		const result = await lookup(settings.serverUrl, settings.apiToken, identifier);
 		currentDraft = (result.draft ?? result) as LookupDraft;
 		currentPdfUrl = extracted?.pdfUrl ?? null;
@@ -167,33 +168,23 @@ byId('capture').addEventListener('click', async () => {
 		]
 			.filter((part) => part !== '')
 			.join(' — ');
-		setStatus('looked up — review and save');
-	} catch (err) {
-		setStatus(err instanceof Error ? err.message : 'lookup failed');
-	}
-});
-
-byId('save').addEventListener('click', async () => {
-	const settings = await getSettings();
-	if (!currentDraft) {
-		setStatus('nothing to save — capture first');
-		return;
-	}
-	try {
+		// One step: save (and attach the PDF) right after the lookup preview.
+		setStatus('saving…');
 		const created = (await createReference(settings.serverUrl, settings.apiToken, {
 			...currentDraft,
 			citationKey: currentDraft.citationKey ?? fallbackKey(currentDraft, currentIdentifier)
 		})) as { id: string; citationKey?: string };
 		if (currentPdfUrl) {
-			setStatus('downloading PDF…');
+			setStatus('uploading PDF…');
 			const pdfResponse = await fetch(currentPdfUrl);
 			if (pdfResponse.ok) {
-				setStatus('uploading PDF…');
+				const filename = currentPdfUrl.split('/').pop()?.split('?')[0] || 'paper.pdf';
 				await uploadAttachment(
 					settings.serverUrl,
 					settings.apiToken,
 					created.id,
-					await pdfResponse.blob()
+					await pdfResponse.blob(),
+					filename
 				);
 			}
 		}
@@ -201,6 +192,6 @@ byId('save').addEventListener('click', async () => {
 		currentDraft = null;
 		currentPdfUrl = null;
 	} catch (err) {
-		setStatus(err instanceof Error ? err.message : 'save failed');
+		setStatus(err instanceof Error ? err.message : 'capture failed');
 	}
 });
