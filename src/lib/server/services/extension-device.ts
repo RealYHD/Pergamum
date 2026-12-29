@@ -66,14 +66,7 @@ export async function pollDeviceChallenge(code: string): Promise<DevicePollResul
 			)
 		)
 		.returning({ userId: extensionDevice.userId });
-	if (!claimed) {
-		const [existing] = await db
-			.select({ consumed: extensionDevice.consumed, approvedAt: extensionDevice.approvedAt })
-			.from(extensionDevice)
-			.where(eq(extensionDevice.code, code));
-		if (!existing) return { status: 'pending' };
-		return existing.consumed ? { status: 'pending' } : { status: 'approved' };
-	}
+	if (!claimed) return { status: 'pending' };
 	if (!claimed.userId) throw new Error('challenge consumed without approval');
 	const { plaintext } = await createToken(claimed.userId, 'Browser extension');
 	return { status: 'approved', pat: plaintext };

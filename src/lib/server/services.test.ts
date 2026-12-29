@@ -38,6 +38,11 @@ import {
 } from './services/attachments.js';
 import { currentVersion, getChanges } from './services/delta.js';
 import { isUniqueViolation } from './api-guard.js';
+import {
+	approveDeviceChallenge,
+	pollDeviceChallenge,
+	startDeviceChallenge
+} from './services/extension-device.js';
 
 const TEST_USER_ID = 'pergamum-test-user';
 let libraryId: string;
@@ -380,5 +385,21 @@ describe('reference lifecycle: add / edit / remove', () => {
 
 		await deleteCollection(libraryId, col.id);
 		await deleteTag(libraryId, tag.id);
+	});
+});
+
+describe('extension device connect', () => {
+	it('polls pending until approval, mints the PAT exactly once', async () => {
+		const { code } = await startDeviceChallenge('https://pergamum.example');
+		expect(await pollDeviceChallenge(code)).toEqual({ status: 'pending' });
+
+		await expect(approveDeviceChallenge(code, 'no-such-user')).rejects.toThrow(); // FK rejects
+		expect(await approveDeviceChallenge(code, TEST_USER_ID)).toBe(true);
+		expect(await approveDeviceChallenge(code, TEST_USER_ID)).toBe(false); // spent
+
+		const first = await pollDeviceChallenge(code);
+		expect(first.status).toBe('approved');
+		expect(first.pat?.startsWith('pgt_')).toBe(true);
+		expect(await pollDeviceChallenge(code)).toEqual({ status: 'pending' }); // consumed
 	});
 });
