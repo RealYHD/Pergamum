@@ -270,7 +270,16 @@
 
 		<h2 class="mt-4 mb-2 font-bold">Tags</h2>
 		<Input data-testid="tag-create-input" bind:value={tagName} placeholder="New tag" class="mb-2" />
-		<Input bind:value={tagColor} placeholder="color" class="mb-2" />
+		<!-- Native color picker: no shadcn-svelte/bits-ui color-picker
+		     exists. Untouched keeps tagColor '' -> no color is stored. -->
+		<input
+			data-testid="tag-color"
+			type="color"
+			value={tagColor || '#000000'}
+			oninput={(e: Event) => (tagColor = (e.currentTarget as HTMLInputElement).value)}
+			aria-label="Tag color"
+			class="mb-2 h-9 w-full cursor-pointer rounded-md border border-input bg-background"
+		/>
 		<Button
 			variant="outline"
 			size="sm"
