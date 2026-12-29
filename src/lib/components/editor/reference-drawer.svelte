@@ -99,31 +99,31 @@
 </script>
 
 <Sheet bind:open>
-	<SheetContent data-testid="edit-drawer" class="overflow-y-auto">
-		<SheetHeader>
+	<SheetContent data-testid="edit-drawer" class="gap-0 p-0">
+		<SheetHeader class="px-6 pt-6 pb-4">
 			<SheetTitle>Edit reference</SheetTitle>
 		</SheetHeader>
 
-		{#if actionError}
-			<div
-				data-testid="drawer-error"
-				role="alert"
-				class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-			>
-				<p>{actionError}</p>
-				{#if actionErrorCode}<p data-testid="drawer-error-code" class="font-mono text-xs">
-						{actionErrorCode}
-					</p>{/if}
-			</div>
-		{/if}
+		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+			{#if actionError}
+				<div
+					data-testid="drawer-error"
+					role="alert"
+					class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+				>
+					<p>{actionError}</p>
+					{#if actionErrorCode}<p data-testid="drawer-error-code" class="font-mono text-xs">
+							{actionErrorCode}
+						</p>{/if}
+				</div>
+			{/if}
 
-		<div class="space-y-4">
 			<ReferenceForm {tags} {value} />
 			<CollectionMembership {collections} referenceId={reference.id} />
 			<AttachmentPanel referenceId={reference.id} />
 		</div>
 
-		<SheetFooter>
+		<SheetFooter class="border-t bg-popover px-6 py-4">
 			<Button variant="destructive" data-testid="drawer-delete" disabled={saving} onclick={del}>
 				Delete
 			</Button>
