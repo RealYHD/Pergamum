@@ -2,6 +2,10 @@ export default defineContentScript({
   matches: ['<all_urls>'],
   runAt: 'document_idle',
   main() {
+    // Handshake so web pages (e.g. the library page) can offer an install
+    // card only when the extension is actually present.
+    document.documentElement.dataset.pergamumExtension = '1';
+    window.dispatchEvent(new CustomEvent('pergamum-extension-ready'));
     interface ExtractResult {
       identifier: string | null;
       identifiers: string[];

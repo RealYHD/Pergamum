@@ -22,12 +22,23 @@
 		TableHeader,
 		TableRow
 	} from '#lib/components/ui/table/index.js';
+	import { onMount } from 'svelte';
 
 	let { data }: PageProps = $props();
 	let references = $state<ReferenceSummary[]>(data.references);
 	let tags = $state<TagSummary[]>(data.tags);
 	let collections = $state<CollectionSummary[]>(data.collections);
 	let search = $state('');
+	let extPresent = $state(false);
+	onMount(() => {
+		if (document.documentElement.dataset.pergamumExtension === '1') {
+			extPresent = true;
+			return;
+		}
+		const onReady = () => (extPresent = true);
+		window.addEventListener('pergamum-extension-ready', onReady);
+		return () => window.removeEventListener('pergamum-extension-ready', onReady);
+	});
 	let selectedTags = $state<string[]>([]);
 	let selectedCollection = $state<string | null>(null);
 	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -221,6 +232,53 @@
 			placeholder="Search..."
 			class="mb-4"
 		/>
+
+		{#if !extPresent}
+			<Card class="mb-4">
+				<CardHeader>
+					<CardTitle class="text-base">Browser extension</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<p class="mb-2 text-sm text-muted-foreground">
+						Capture DOIs, arXiv ids and ISBNs straight from paper pages. The extension was not
+						detected in this browser.
+					</p>
+					<div class="mb-2 flex flex-wrap gap-2">
+						<Button
+							data-testid="ext-download-chrome"
+							variant="outline"
+							size="sm"
+							onclick={() => (location.href = '/api/extension/download/chrome')}
+						>
+							Download for Chrome / Edge
+						</Button>
+						<Button
+							data-testid="ext-download-firefox"
+							variant="outline"
+							size="sm"
+							onclick={() => (location.href = '/api/extension/download/firefox')}
+						>
+							Download for Firefox
+						</Button>
+					</div>
+					<details class="text-sm">
+						<summary class="cursor-pointer text-muted-foreground">Install instructions</summary>
+						<ol class="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
+							<li>Unzip the download.</li>
+							<li>
+								Chrome / Edge: open edge://extensions (chrome://extensions), enable Developer mode,
+								"Load unpacked" and pick the unzipped folder.
+							</li>
+							<li>
+								Firefox: open about:debugging#/runtime/this-firefox, "Load Temporary Add-on" and
+								pick the unzipped manifest.json (temporary until restart).
+							</li>
+							<li>Open the Pergamum popup, enter this site's URL and Connect.</li>
+						</ol>
+					</details>
+				</CardContent>
+			</Card>
+		{/if}
 
 		<Card class="mb-4">
 			<CardHeader>
