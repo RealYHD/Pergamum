@@ -1,9 +1,10 @@
 <script lang="ts">
+	import type { PageProps } from './$types';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
 
-	let { data } = $props();
+	let { data }: PageProps = $props();
 	import { Button } from '#lib/components/ui/button/index.js';
 	import {
 		Card,

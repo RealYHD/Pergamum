@@ -17,7 +17,8 @@
 			});
 			if (!res.ok) {
 				phase = 'error';
-				message = (await res.json()).error ?? `HTTP ${res.status}`;
+				const body = (await res.json()) as { error?: string };
+				message = body.error ?? `HTTP ${res.status}`;
 				return;
 			}
 			phase = 'approved';

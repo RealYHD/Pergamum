@@ -105,7 +105,7 @@
 			<div data-testid="extra-row" class="flex gap-2">
 				<Input
 					value={k}
-					oninput={(e) => {
+					oninput={(e: Event) => {
 						const next = (e.currentTarget as HTMLInputElement).value;
 						const rest: Record<string, string> = {};
 						for (const [key, v] of Object.entries(value.extra!)) if (key !== k) rest[key] = v;
