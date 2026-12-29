@@ -36,6 +36,13 @@ import {
 	listAttachments,
 	uploadAttachment
 } from './services/attachments.js';
+import {
+	AnnotationNotFoundError,
+	createAnnotation,
+	deleteAnnotation,
+	listAnnotations,
+	updateAnnotation
+} from './services/annotations.js';
 import { currentVersion, getChanges } from './services/delta.js';
 import { isUniqueViolation } from './api-guard.js';
 import {
@@ -256,6 +263,39 @@ describe('attachments', () => {
 
 		await deleteReference(libraryId, refA.id);
 		await deleteReference(libraryId, refB.id);
+	});
+});
+
+describe('annotations', () => {
+	it('creates, lists, edits and deletes annotations scoped to the library', async () => {
+		const ref = await createReference(libraryId, { citationKey: 'test:annotated' });
+		const att = await uploadAttachment(libraryId, ref.id, {
+			filename: 'annotated.pdf',
+			mimeType: 'application/pdf',
+			data: Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+		});
+
+		const created = await createAnnotation(libraryId, att.id, {
+			page: 1,
+			type: 'highlight',
+			rects: [{ x: 0.1, y: 0.2, w: 0.4, h: 0.03 }],
+			excerpt: 'highlighted words',
+			comment: 'first pass'
+		});
+		expect(created.excerpt).toBe('highlighted words');
+		expect((await listAnnotations(libraryId, att.id)).map((a) => a.id)).toContain(created.id);
+
+		const edited = await updateAnnotation(libraryId, att.id, created.id, { comment: 'revised' });
+		expect(edited.comment).toBe('revised');
+
+		await expect(
+			updateAnnotation(libraryId, att.id, '00000000-0000-0000-0000-000000000000', { comment: 'x' })
+		).rejects.toThrow(AnnotationNotFoundError);
+
+		expect(await deleteAnnotation(libraryId, att.id, created.id)).toBe(true);
+		expect(await listAnnotations(libraryId, att.id)).toHaveLength(0);
+
+		await deleteReference(libraryId, ref.id);
 	});
 });
 

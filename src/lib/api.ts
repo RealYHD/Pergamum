@@ -161,6 +161,62 @@ export function fetchPdf(referenceId: string, url?: string): Promise<AttachmentS
 	});
 }
 
+export interface AnnotationRect {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+export interface AnnotationSummary {
+	id: string;
+	attachmentId: string;
+	page: number;
+	type: 'highlight' | 'note';
+	rects: AnnotationRect[];
+	excerpt: string;
+	comment: string;
+	color: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export type AnnotationInput = Omit<
+	AnnotationSummary,
+	'id' | 'attachmentId' | 'createdAt' | 'updatedAt'
+>;
+
+export function listAnnotations(attachmentId: string): Promise<AnnotationSummary[]> {
+	return request(`/api/attachments/${attachmentId}/annotations`);
+}
+
+export function createAnnotation(
+	attachmentId: string,
+	input: AnnotationInput
+): Promise<AnnotationSummary> {
+	return request(`/api/attachments/${attachmentId}/annotations`, {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
+}
+
+export function updateAnnotation(
+	attachmentId: string,
+	annotationId: string,
+	patch: Partial<AnnotationInput>
+): Promise<AnnotationSummary> {
+	return request(`/api/attachments/${attachmentId}/annotations/${annotationId}`, {
+		method: 'PATCH',
+		body: JSON.stringify(patch)
+	});
+}
+
+export function deleteAnnotation(attachmentId: string, annotationId: string): Promise<void> {
+	return request(`/api/attachments/${attachmentId}/annotations/${annotationId}`, {
+		method: 'DELETE'
+	});
+}
+
 export interface TokenSummary {
 	id: string;
 	name: string;

@@ -18,7 +18,8 @@ export type ChangeEntityType =
 	| 'collection_reference'
 	| 'tag'
 	| 'reference_tag'
-	| 'attachment';
+	| 'attachment'
+	| 'annotation';
 
 export type ChangeOp = 'create' | 'update' | 'delete';
 

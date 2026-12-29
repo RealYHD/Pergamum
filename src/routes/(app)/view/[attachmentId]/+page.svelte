@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { attachmentInlineUrl } from '#lib/api.js';
+	import AnnotatedViewer from '#lib/components/pdf/annotated-viewer.svelte';
 
 	let { data }: { data: { attachment: { id: string; filename: string; mimeType: string } } } =
 		$props();
@@ -10,13 +11,10 @@
 </header>
 
 {#if data.attachment.mimeType === 'application/pdf'}
-	<!-- Native browser PDF viewer via inline serving — no pdf.js overlay. -->
-	<iframe
-		data-testid="pdf-frame"
-		title={data.attachment.filename}
-		src={attachmentInlineUrl(data.attachment.id)}
-		class="h-[calc(100vh-6rem)] w-full border-0"
-	></iframe>
+	<AnnotatedViewer
+		attachmentId={data.attachment.id}
+		url={attachmentInlineUrl(data.attachment.id)}
+	/>
 {:else}
 	<a href={attachmentInlineUrl(data.attachment.id)}>Download</a>
 {/if}

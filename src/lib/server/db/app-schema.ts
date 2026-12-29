@@ -201,6 +201,36 @@ export const attachment = pgTable(
 );
 
 /**
+ * PDF annotations (phase 1): stored server-side, never baked into the PDF
+ * bytes — the original attachment stays pristine and hash-deduped.
+ * Geometry is normalized (0..1) in page space, top-left origin, so renders
+ * are resolution-independent. Export (annotated PDF / XFDF) is phase 2.
+ */
+export const annotation = pgTable(
+	'annotation',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		attachmentId: uuid('attachment_id')
+			.notNull()
+			.references(() => attachment.id, { onDelete: 'cascade' }),
+		page: integer('page').notNull(),
+		type: text('type', { enum: ['highlight', 'note'] }).notNull(),
+		rects: jsonb('rects').$type<Array<{ x: number; y: number; w: number; h: number }>>().notNull(),
+		excerpt: text('excerpt').notNull().default(''),
+		comment: text('comment').notNull().default(''),
+		color: text('color').notNull().default('#facc15'),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [index('annotation_attachment_idx').on(table.attachmentId)]
+);
+
+export type AnnotationRow = typeof annotation.$inferSelect;
+
+/**
  * Versioned changelog (D7). `id` is the monotonic version: the delta endpoint
  * returns all rows with id > ?since. payload = new row state (null for delete).
  */

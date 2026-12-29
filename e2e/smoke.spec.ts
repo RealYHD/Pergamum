@@ -1,5 +1,28 @@
 import { test, expect } from '@playwright/test';
 
+/** Build a minimal one-page PDF with selectable text (correct xref offsets). */
+function minimalPdf(text: string): Buffer {
+	const content = `BT /F1 24 Tf 72 700 Td (${text}) Tj ET`;
+	const objects = [
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+		'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+		`<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+	];
+	let pdf = '%PDF-1.4\n';
+	const offsets: number[] = [];
+	objects.forEach((body, i) => {
+		offsets.push(Buffer.byteLength(pdf));
+		pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+	});
+	const xrefPos = Buffer.byteLength(pdf);
+	pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+	for (const off of offsets) pdf += `${String(off).padStart(10, '0')} 00000 n \n`;
+	pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+	return Buffer.from(pdf);
+}
+
 test('pergamum phase 3 smoke', async ({ page }) => {
 	const email = `e2e-${Date.now()}@pergamum.test`;
 	const password = 'E2E-Test-2026!';
@@ -71,6 +94,49 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	});
 	await expect(page.locator('[data-testid=attachment-row]')).toHaveCount(2);
 	await expect(page.locator('[data-testid=attachment-row]').first()).toContainText('dropped.pdf');
+
+	// (5c) annotate a real PDF in the viewer and reload: highlight persists
+	await page.getByTestId('attachment-upload').setInputFiles({
+		name: 'annotatable.pdf',
+		mimeType: 'application/pdf',
+		buffer: minimalPdf('Hello Pergamum annotation')
+	});
+	const annotRow = page
+		.locator('[data-testid=attachment-row]')
+		.filter({ hasText: 'annotatable.pdf' });
+	await expect(annotRow).toBeVisible();
+	const annotId = await annotRow.getAttribute('data-id');
+	await page.goto(`/view/${annotId}`);
+	await expect(page).toHaveURL(/\/view\//);
+	await expect(page.getByTestId('annotation-pages')).toBeVisible();
+	await page.waitForFunction(() =>
+		[...document.querySelectorAll('.textLayer span')].some((s) =>
+			s.textContent?.includes('Hello Pergamum annotation')
+		)
+	);
+	// Select the rendered text, then fire mouseup (the highlight trigger).
+	await page.evaluate(() => {
+		const span = [...document.querySelectorAll('.textLayer span')].find((s) =>
+			s.textContent?.includes('Hello Pergamum annotation')
+		);
+		if (!span || !span.firstChild) throw new Error('text layer span not found');
+		const range = document.createRange();
+		range.selectNodeContents(span);
+		const selection = window.getSelection()!;
+		selection.removeAllRanges();
+		selection.addRange(range);
+		span.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+	});
+	await expect(page.locator('[data-testid=annotation-item]')).toHaveCount(1);
+	await expect(page.locator('[data-testid=annotation-highlight]').first()).toBeVisible();
+	await page.getByTestId('annotation-comment').first().fill('persists across reload');
+	await page.getByTestId('annotation-comment').first().press('Tab');
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.getByTestId('annotation-pages')).toBeVisible();
+	await expect(page.locator('[data-testid=annotation-item]')).toHaveCount(1);
+	await expect(page.getByTestId('annotation-comment').first()).toHaveValue(
+		'persists across reload'
+	);
 
 	// (6) capture DOI
 	await page.goto('/library');

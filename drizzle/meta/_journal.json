@@ -36,6 +36,13 @@
       "when": 1798502227387,
       "tag": "0004_huge_hobgoblin",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798576383620,
+      "tag": "0005_redundant_mandroid",
+      "breakpoints": true
     }
   ]
 }
