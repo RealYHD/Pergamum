@@ -29,8 +29,8 @@ export const POST: RequestHandler = async (event) => {
 	if (!requireUser(event.locals.user)) return unauthorized();
 	// Two shapes: multipart (same-origin web UI) and JSON base64 (extension:
 	// SvelteKit's CSRF guard forbids cross-site multipart POSTs).
-	let filename = '';
-	let mimeType: string | null = null;
+	let filename: string;
+	let mimeType: string | null;
 	let data: Uint8Array;
 	const ctype = event.request.headers.get('content-type') ?? '';
 	if (ctype.includes('application/json')) {
