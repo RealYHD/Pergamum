@@ -87,9 +87,12 @@ export const reference = pgTable(
 			.$type<Record<string, string>>()
 			.default(sql`'{}'::jsonb`)
 			.notNull(),
-		// Full-text search (generated column; see GIN index below)
+		// Full-text search (generated column; see GIN index below). Covers
+		// every reference field; related tables (tags, collections,
+		// annotations, attachments) are matched query-side in
+		// listReferences — a generated column cannot join.
 		searchVector: tsvector('search_vector').generatedAlwaysAs(
-			sql`to_tsvector('english', coalesce(title, ' ') || ' ' || coalesce(abstract, ' ') || ' ' || coalesce(citation_key, ' ') || ' ' || coalesce(keywords, ' '))`
+			sql`to_tsvector('english', coalesce(title, ' ') || ' ' || coalesce(abstract, ' ') || ' ' || coalesce(citation_key, ' ') || ' ' || coalesce(keywords, ' ') || ' ' || coalesce(authors::text, ' ') || ' ' || coalesce(journal, ' ') || ' ' || coalesce(booktitle, ' ') || ' ' || coalesce(publisher, ' ') || ' ' || coalesce(entry_type, ' ') || ' ' || coalesce(doi, ' ') || ' ' || coalesce(isbn, ' ') || ' ' || coalesce(issn, ' ') || ' ' || coalesce(language, ' ') || ' ' || coalesce(date, ' ') || ' ' || coalesce(volume, ' ') || ' ' || coalesce(issue, ' ') || ' ' || coalesce(pages, ' ') || ' ' || coalesce(year::text, ' ') || ' ' || coalesce(url, ' '))`
 		),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')

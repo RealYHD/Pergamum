@@ -161,6 +161,60 @@ describe('reference CRUD', () => {
 		for (const id of created) await deleteReference(libraryId, id);
 	});
 
+	it('searches across fields, tags, collections, extra, and annotations', async () => {
+		const tag = await createTag(libraryId, { name: 'searchprobe-tag' });
+		const col = await createCollection(libraryId, { name: 'Searchprobe Shelf' });
+		const ref = await createReference(libraryId, {
+			citationKey: 'search:probe',
+			entryType: 'inproceedings',
+			title: 'Unremarkable title',
+			authors: ['Zebra Quasar'],
+			journal: 'Journal of Rare Things',
+			doi: '10.4242/unique-doi-xyz',
+			year: 1999,
+			extra: { customField: 'quuxmark' },
+			tagIds: [tag.id]
+		});
+		await addReferenceToCollection(libraryId, col.id, ref.id);
+		const att = await uploadAttachment(libraryId, ref.id, {
+			filename: 'quux-figure.pdf',
+			mimeType: 'application/pdf',
+			data: Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+		});
+		await createAnnotation(libraryId, att.id, {
+			page: 1,
+			type: 'note',
+			rects: [{ x: 0.1, y: 0.1, w: 0.02, h: 0.02 }],
+			comment: 'annotation-only-keyword'
+		});
+
+		const hits = async (q: string) => (await listReferences(libraryId, { search: q })).rows;
+		for (const q of [
+			'Zebra', // author (name)
+			'rare', // journal
+			'unique-doi', // DOI
+			'1999', // year
+			'inproceedings', // entry type (category)
+			'searchprobe-tag', // tag name
+			'Searchprobe Shelf', // collection name
+			'quuxmark', // extra field value
+			'annotation-only-keyword', // annotation comment
+			'quux-figure', // attachment filename
+			'quasar' // case-insensitive author fragment
+		]) {
+			expect(
+				(await hits(q)).map((r) => r.id),
+				`search "${q}"`
+			).toContain(ref.id);
+		}
+		// A term that appears nowhere must not match.
+		expect(await hits('definitely-not-present-zzz')).toEqual([]);
+
+		await deleteReference(libraryId, ref.id);
+		await deleteCollection(libraryId, col.id);
+		await deleteTag(libraryId, tag.id);
+	});
+
 	it('enforces unique citation keys per library', async () => {
 		const created = await createReference(libraryId, { citationKey: 'test:dupe' });
 		let error: unknown = null;

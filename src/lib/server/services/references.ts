@@ -88,6 +88,47 @@ export async function createReference(libraryId: string, input: ReferenceInput) 
 	return row;
 }
 
+/**
+ * Search matches "everything" on a reference: the generated FTS vector
+ * (all scalar fields + authors), plus query-side EXISTS clauses for the
+ * joined tables a generated column cannot reach — tags, collections,
+ * annotation text, attachment filenames — and the `extra` jsonb bag.
+ * Related-table and free-text matches use case-insensitive substring
+ * (ILIKE) so partial names/identifiers hit; the vector uses stemming.
+ */
+function searchCondition(search: string) {
+	const q = search.trim();
+	const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+	return sql`(
+		${reference.searchVector} @@ plainto_tsquery('english', ${q})
+		OR ${sql.join(
+			[
+				sql`coalesce(${reference.authors}::text, ' ') ilike ${like} escape '\\'`,
+				sql`${reference.journal} ilike ${like} escape '\\'`,
+				sql`${reference.booktitle} ilike ${like} escape '\\'`,
+				sql`${reference.publisher} ilike ${like} escape '\\'`,
+				sql`${reference.entryType} ilike ${like} escape '\\'`,
+				sql`${reference.doi} ilike ${like} escape '\\'`,
+				sql`${reference.isbn} ilike ${like} escape '\\'`,
+				sql`${reference.issn} ilike ${like} escape '\\'`,
+				sql`${reference.url} ilike ${like} escape '\\'`,
+				sql`${reference.language} ilike ${like} escape '\\'`,
+				sql`${reference.date} ilike ${like} escape '\\'`,
+				sql`${reference.volume} ilike ${like} escape '\\'`,
+				sql`${reference.issue} ilike ${like} escape '\\'`,
+				sql`${reference.pages} ilike ${like} escape '\\'`,
+				sql`${reference.year}::text ilike ${like} escape '\\'`,
+				sql`exists (select 1 from jsonb_each_text(${reference.extra}) e where e.value ilike ${like} escape '\\')`,
+				sql`exists (select 1 from reference_tag rt join tag t on t.id = rt.tag_id where rt.reference_id = ${reference.id} and t.name ilike ${like} escape '\\')`,
+				sql`exists (select 1 from collection_reference cr join collection c on c.id = cr.collection_id where cr.reference_id = ${reference.id} and c.name ilike ${like} escape '\\')`,
+				sql`exists (select 1 from annotation a join attachment at on at.id = a.attachment_id where at.reference_id = ${reference.id} and (a.excerpt ilike ${like} escape '\\' or a.comment ilike ${like} escape '\\'))`,
+				sql`exists (select 1 from attachment at where at.reference_id = ${reference.id} and at.filename ilike ${like} escape '\\')`
+			],
+			sql` or `
+		)}
+	)`;
+}
+
 export async function listReferences(libraryId: string, opts: ListOptions = {}) {
 	// Clamp so a caller can never request an unbounded scan or a negative page.
 	const rawLimit = opts.limit;
@@ -98,8 +139,8 @@ export async function listReferences(libraryId: string, opts: ListOptions = {}) 
 	const rawOffset = opts.offset;
 	const offset = Number.isFinite(rawOffset) ? Math.max(Math.trunc(rawOffset as number), 0) : 0;
 	const conditions = [eq(reference.libraryId, libraryId)];
-	if (opts.search) {
-		conditions.push(sql`${reference.searchVector} @@ plainto_tsquery('english', ${opts.search})`);
+	if (opts.search?.trim()) {
+		conditions.push(searchCondition(opts.search));
 	}
 	if (opts.collectionId) {
 		conditions.push(
