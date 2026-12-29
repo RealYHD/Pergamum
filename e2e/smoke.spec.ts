@@ -19,7 +19,9 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 		`@article{a, title={DNA barcode one}, author={Smith}, year={2020}, customField={cf1}}\n` +
 		`@article{b, title={Other paper}, author={Jones}, year={2021}}`;
 	await page.getByTestId('import-textarea').fill(fixture);
-	await page.getByTestId('import-format').selectOption('bibtex');
+	// shadcn Select is a bits-ui combobox button, not a native <select>.
+	await page.getByTestId('import-format').click();
+	await page.getByRole('option', { name: 'bibtex' }).click();
 	await page.getByTestId('import-submit').click();
 	const report = page.getByTestId('import-report');
 	await expect(report).toContainText('imported 2');
@@ -65,6 +67,13 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 		page.getByTestId('export-bibtex').click()
 	]);
 	expect(download.suggestedFilename()).toBe('pergamum-export.bib');
+
+	// (7b) pagination info + per-row delete from the library list
+	await expect(page.getByTestId('pagination-info')).toContainText('1–3 of 3');
+	page.on('dialog', (dialog) => void dialog.accept());
+	await page.locator('[data-testid=reference-row] [data-testid=row-delete]').first().click();
+	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(2);
+	await expect(page.getByTestId('pagination-info')).toContainText('1–2 of 2');
 
 	// (8) cleanup: delete each reference via API, reusing session cookie
 	const ids = await page.evaluate(

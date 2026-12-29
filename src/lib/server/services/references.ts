@@ -89,8 +89,14 @@ export async function createReference(libraryId: string, input: ReferenceInput) 
 }
 
 export async function listReferences(libraryId: string, opts: ListOptions = {}) {
-	const limit = opts.limit ?? 50;
-	const offset = opts.offset ?? 0;
+	// Clamp so a caller can never request an unbounded scan or a negative page.
+	const rawLimit = opts.limit;
+	const limit = Math.min(
+		Math.max(Number.isFinite(rawLimit) ? Math.trunc(rawLimit as number) : 50, 1),
+		200
+	);
+	const rawOffset = opts.offset;
+	const offset = Number.isFinite(rawOffset) ? Math.max(Math.trunc(rawOffset as number), 0) : 0;
 	const conditions = [eq(reference.libraryId, libraryId)];
 	if (opts.search) {
 		conditions.push(sql`${reference.searchVector} @@ plainto_tsquery('english', ${opts.search})`);
@@ -123,16 +129,19 @@ export async function listReferences(libraryId: string, opts: ListOptions = {}) 
 		.select({ count: sql`count(*)::int` })
 		.from(reference)
 		.where(and(...conditions));
-	const tagRows = await db
-		.select({ referenceId: referenceTag.referenceId, tag })
-		.from(referenceTag)
-		.innerJoin(tag, eq(referenceTag.tagId, tag.id))
-		.where(
-			inArray(
-				referenceTag.referenceId,
-				rows.map((r) => r.id)
-			)
-		);
+	const tagRows =
+		rows.length === 0
+			? []
+			: await db
+					.select({ referenceId: referenceTag.referenceId, tag })
+					.from(referenceTag)
+					.innerJoin(tag, eq(referenceTag.tagId, tag.id))
+					.where(
+						inArray(
+							referenceTag.referenceId,
+							rows.map((r) => r.id)
+						)
+					);
 	const withTags = rows.map((r) => ({
 		...r,
 		tags: tagRows.filter((t) => t.referenceId === r.id).map((t) => t.tag)

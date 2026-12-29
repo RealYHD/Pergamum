@@ -10,6 +10,13 @@
 
 	let { data }: PageProps = $props();
 	let ref = data.reference;
+	let actionError = $state<string | null>(null);
+	let actionErrorCode = $state<string | null>(null);
+
+	function showError(err: unknown) {
+		actionError = err instanceof Error ? err.message : 'Something went wrong.';
+		actionErrorCode = err instanceof api.ApiError ? `HTTP ${err.status}` : null;
+	}
 
 	let value = $state<ReferenceInput>({
 		citationKey: ref.citationKey,
@@ -36,18 +43,38 @@
 		tagIds: (ref.tags ?? []).map((t: { id: string }) => t.id)
 	});
 	async function save() {
-		await api.updateReference(ref.id, value);
-		await goto('/library');
+		try {
+			await api.updateReference(ref.id, value);
+			await goto('/library');
+		} catch (err) {
+			showError(err);
+		}
 	}
 
 	async function del() {
 		if (!confirm('Delete reference?')) return;
-		await api.deleteReference(ref.id);
-		await goto('/library');
+		try {
+			await api.deleteReference(ref.id);
+			await goto('/library');
+		} catch (err) {
+			showError(err);
+		}
 	}
 </script>
 
 <div class="max-w-5xl space-y-4 p-4">
+	{#if actionError}
+		<div
+			data-testid="editor-error"
+			role="alert"
+			class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+		>
+			<p>{actionError}</p>
+			{#if actionErrorCode}<p data-testid="editor-error-code" class="font-mono text-xs">
+					{actionErrorCode}
+				</p>{/if}
+		</div>
+	{/if}
 	<ReferenceForm tags={data.tags} {value} />
 	<CollectionMembership collections={data.collections} referenceId={ref.id} />
 	<AttachmentPanel referenceId={ref.id} />

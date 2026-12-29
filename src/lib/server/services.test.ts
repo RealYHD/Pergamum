@@ -119,6 +119,41 @@ describe('reference CRUD', () => {
 		await deleteReference(libraryId, created.id);
 	});
 
+	it('paginates with limit/offset and reports the unpaged count', async () => {
+		const created: string[] = [];
+		for (const suffix of ['a', 'b', 'c']) {
+			const row = await createReference(libraryId, {
+				citationKey: `test:page-${suffix}`,
+				title: `Pagingprobe ${suffix}`
+			});
+			created.push(row.id);
+		}
+
+		const first = await listReferences(libraryId, { search: 'pagingprobe', limit: 2, offset: 0 });
+		expect(first.count).toBe(3);
+		expect(first.rows).toHaveLength(2);
+		const second = await listReferences(libraryId, {
+			search: 'pagingprobe',
+			limit: 2,
+			offset: 2
+		});
+		expect(second.rows).toHaveLength(1);
+		const ids = [...first.rows, ...second.rows].map((r) => r.id);
+		expect(new Set(ids).size).toBe(ids.length); // no overlap between pages
+		expect(new Set(ids)).toEqual(new Set(created));
+
+		// Out-of-range offset yields an empty page, not an error.
+		const pastEnd = await listReferences(libraryId, {
+			search: 'pagingprobe',
+			limit: 2,
+			offset: 999
+		});
+		expect(pastEnd.rows).toEqual([]);
+		expect(pastEnd.count).toBe(3);
+
+		for (const id of created) await deleteReference(libraryId, id);
+	});
+
 	it('enforces unique citation keys per library', async () => {
 		const created = await createReference(libraryId, { citationKey: 'test:dupe' });
 		let error: unknown = null;

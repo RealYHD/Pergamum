@@ -26,6 +26,11 @@
 
 	let { data }: PageProps = $props();
 	let references = $state<ReferenceSummary[]>(data.references);
+	let totalCount = $state(data.count);
+	let page = $state(1);
+	let pageSize = $state(data.pageSize ?? 50);
+	let actionError = $state<string | null>(null);
+	let actionErrorCode = $state<string | null>(null);
 	let tags = $state<TagSummary[]>(data.tags);
 	let collections = $state<CollectionSummary[]>(data.collections);
 	let search = $state('');
@@ -54,26 +59,80 @@
 
 	const subtle = 'text-sm text-muted-foreground underline-offset-2 hover:underline';
 
+	const totalPages = $derived(Math.max(1, Math.ceil(totalCount / pageSize)));
+	const pageStart = $derived(totalCount === 0 ? 0 : (page - 1) * pageSize + 1);
+	const pageEnd = $derived(Math.min(page * pageSize, totalCount));
+
+	// Windowed page numbers: all pages when few, else first/last + neighbours.
+	const pageNumbers = $derived.by(() => {
+		if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+		const pages = new Set([1, 2, totalPages - 1, totalPages, page - 1, page, page + 1]);
+		const sorted = [...pages].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+		const out: Array<number | '…'> = [];
+		let prev = 0;
+		for (const p of sorted) {
+			if (p - prev > 1) out.push('…');
+			out.push(p);
+			prev = p;
+		}
+		return out;
+	});
+
+	function showError(err: unknown) {
+		actionError = err instanceof Error ? err.message : 'Something went wrong.';
+		actionErrorCode = err instanceof api.ApiError ? `HTTP ${err.status}` : null;
+	}
+
 	async function refresh() {
-		const res = await api.listReferences({
-			search: search || undefined,
-			tagIds: selectedTags.length ? selectedTags : undefined,
-			collectionId: selectedCollection ?? undefined
-		});
-		references = res.references;
+		try {
+			const res = await api.listReferences({
+				search: search || undefined,
+				tagIds: selectedTags.length ? selectedTags : undefined,
+				collectionId: selectedCollection ?? undefined,
+				limit: pageSize,
+				offset: (page - 1) * pageSize
+			});
+			actionError = null;
+			actionErrorCode = null;
+			// Deleted the last row(s) on a later page: step back instead of
+			// showing an empty page while earlier pages still have items.
+			if (res.references.length === 0 && res.count > 0 && page > 1) {
+				page = Math.ceil(res.count / pageSize);
+				return refresh();
+			}
+			references = res.references;
+			totalCount = res.count;
+		} catch (err) {
+			showError(err);
+		}
+	}
+
+	async function refreshFromFirstPage() {
+		page = 1;
+		await refresh();
+	}
+
+	async function deleteReferenceRow(r: ReferenceSummary) {
+		if (!confirm(`Delete “${r.title ?? r.citationKey}”? This cannot be undone.`)) return;
+		try {
+			await api.deleteReference(r.id);
+			await refresh();
+		} catch (err) {
+			showError(err);
+		}
 	}
 
 	function onSearchInput() {
 		if (debounceTimer) clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
-			void refresh();
+			void refreshFromFirstPage();
 		}, 300);
 	}
 
 	function toggleTag(id: string) {
 		if (selectedTags.includes(id)) selectedTags = selectedTags.filter((t) => t !== id);
 		else selectedTags = [...selectedTags, id];
-		void refresh();
+		void refreshFromFirstPage();
 	}
 
 	function collectionDepth(c: CollectionSummary): number {
@@ -131,12 +190,12 @@
 		captureId = '';
 		preview = null;
 		captureKey = '';
-		await refresh();
+		await refreshFromFirstPage();
 	}
 
 	async function doImport() {
 		importReport = await api.importText(importFormat, importText);
-		await refresh();
+		await refreshFromFirstPage();
 	}
 
 	async function onFile(e: Event) {
@@ -181,7 +240,7 @@
 						data-testid="collection-node"
 						onclick={() => {
 							selectedCollection = c.id;
-							void refresh();
+							void refreshFromFirstPage();
 						}}
 						class="flex-1 truncate rounded px-1 py-0.5 text-left text-sm hover:bg-muted"
 						style="padding-left: {collectionDepth(c) * 12}px"
@@ -232,6 +291,19 @@
 			placeholder="Search..."
 			class="mb-4"
 		/>
+
+		{#if actionError}
+			<div
+				data-testid="library-error"
+				role="alert"
+				class="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+			>
+				<p>{actionError}</p>
+				{#if actionErrorCode}<p data-testid="library-error-code" class="font-mono text-xs">
+						{actionErrorCode}
+					</p>{/if}
+			</div>
+		{/if}
 
 		{#if !extPresent}
 			<Card class="mb-4">
@@ -323,6 +395,7 @@
 						<TableHead class="w-[3.5rem]">Year</TableHead>
 						<TableHead class="w-[9rem]">Journal</TableHead>
 						<TableHead class="w-[8rem]">Tags</TableHead>
+						<TableHead class="w-[7rem]">Actions</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -351,10 +424,33 @@
 									<span class="mr-1 rounded border px-1 text-xs">{t.name}</span>
 								{/each}
 							</TableCell>
+							<TableCell>
+								<div class="flex gap-1">
+									<!-- Edit is an anchor placed after the key link, so the
+									     first <a> in a row stays the citation key (e2e). -->
+									<Button
+										variant="ghost"
+										size="sm"
+										data-testid="row-edit"
+										href={`/references/${r.id}`}
+									>
+										Edit
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										data-testid="row-delete"
+										aria-label={`Delete ${r.title ?? r.citationKey}`}
+										onclick={() => deleteReferenceRow(r)}
+									>
+										Delete
+									</Button>
+								</div>
+							</TableCell>
 						</TableRow>
 					{:else}
 						<TableRow>
-							<TableCell colspan={6} class="py-6 text-center text-muted-foreground">
+							<TableCell colspan={7} class="py-6 text-center text-muted-foreground">
 								No references yet — capture a DOI above or import a bibliography.
 							</TableCell>
 						</TableRow>
@@ -362,6 +458,80 @@
 				</TableBody>
 			</Table>
 		</div>
+
+		{#if totalCount > 0}
+			<div data-testid="pagination" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+				<p data-testid="pagination-info" class="text-sm text-muted-foreground">
+					Showing {pageStart}–{pageEnd} of {totalCount}
+				</p>
+				<div class="flex items-center gap-2">
+					<Select
+						type="single"
+						value={String(pageSize)}
+						onValueChange={(v: string) => {
+							pageSize = Number(v);
+							void refreshFromFirstPage();
+						}}
+					>
+						<SelectTrigger data-testid="page-size" class="w-24">
+							<SelectValue placeholder="Per page" />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="25">25 / page</SelectItem>
+							<SelectItem value="50">50 / page</SelectItem>
+							<SelectItem value="100">100 / page</SelectItem>
+						</SelectContent>
+					</Select>
+					<Button
+						variant="outline"
+						size="sm"
+						data-testid="pagination-prev"
+						disabled={page <= 1}
+						onclick={() => {
+							if (page > 1) {
+								page--;
+								void refresh();
+							}
+						}}
+					>
+						Previous
+					</Button>
+					{#each pageNumbers as p (String(p))}
+						{#if p === '…'}
+							<span aria-hidden="true" class="px-1 text-muted-foreground">…</span>
+						{:else}
+							<Button
+								variant={p === page ? 'default' : 'outline'}
+								size="sm"
+								data-testid="pagination-page-{p}"
+								aria-current={p === page ? 'page' : undefined}
+								disabled={p === page}
+								onclick={() => {
+									page = p;
+									void refresh();
+								}}
+							>
+								{p}
+							</Button>
+						{/if}
+					{/each}
+					<Button
+						variant="outline"
+						size="sm"
+						data-testid="pagination-next"
+						disabled={page >= totalPages}
+						onclick={() => {
+							if (page < totalPages) {
+								page++;
+								void refresh();
+							}
+						}}
+					>
+						Next
+					</Button>
+				</div>
+			</div>
+		{/if}
 
 		<Card class="mt-4">
 			<CardHeader>

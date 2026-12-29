@@ -44,6 +44,16 @@ export interface LookupResult {
 	draft: Partial<ReferenceInput>;
 }
 
+export class ApiError extends Error {
+	constructor(
+		message: string,
+		readonly status: number
+	) {
+		super(message);
+		this.name = 'ApiError';
+	}
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	const headers: Record<string, string> = {
 		...(init?.headers as Record<string, string> | undefined)
@@ -60,7 +70,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 		} catch {
 			// non-JSON error body
 		}
-		throw new Error(message);
+		throw new ApiError(message, res.status);
 	}
 	if (res.status === 204) return undefined as T;
 	return (await res.json()) as T;
