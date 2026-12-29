@@ -314,15 +314,15 @@
 		</Card>
 
 		<div class="overflow-x-auto">
-			<Table class="w-full table-fixed">
+			<Table class="w-full min-w-[46rem] table-fixed">
 				<TableHeader>
 					<TableRow>
-						<TableHead class="w-[10rem]">Key</TableHead>
+						<TableHead class="w-[8rem]">Key</TableHead>
 						<TableHead>Title</TableHead>
-						<TableHead class="w-[14rem]">Authors</TableHead>
-						<TableHead class="w-[4rem]">Year</TableHead>
-						<TableHead class="w-[12rem]">Journal</TableHead>
-						<TableHead class="w-[10rem]">Tags</TableHead>
+						<TableHead class="w-[10rem]">Authors</TableHead>
+						<TableHead class="w-[3.5rem]">Year</TableHead>
+						<TableHead class="w-[9rem]">Journal</TableHead>
+						<TableHead class="w-[8rem]">Tags</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
