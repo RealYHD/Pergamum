@@ -7,7 +7,9 @@ data
 test-results
 playwright-report
 libreoffice
-extension
+extension/node_modules
+extension/.output
+extension/.wxt
 backups
 *.md
 !README.md
