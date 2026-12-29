@@ -24,7 +24,7 @@ spec:
       initContainers:
         - name: chown-attachments
           image: busybox
-          command: ["chown", "-R", "1000:1000", "/data"]
+          command: ['chown', '-R', '1000:1000', '/data']
           volumeMounts:
             - name: attachments
               mountPath: /data
