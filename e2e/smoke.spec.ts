@@ -55,6 +55,23 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	});
 	await expect(page.locator('[data-testid=attachment-row]').first()).toBeVisible();
 
+	// (5b) drag-and-drop a second file onto the dropzone
+	await page.evaluate(() => {
+		const zone = document.querySelector('[data-testid="attachment-dropzone"]') as HTMLElement;
+		const dt = new DataTransfer();
+		dt.items.add(
+			new File(['%PDF-1.4\n%E2E-dropped\n%%EOF'], 'dropped.pdf', { type: 'application/pdf' })
+		);
+		zone.dispatchEvent(
+			new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+		zone.dispatchEvent(
+			new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+	});
+	await expect(page.locator('[data-testid=attachment-row]')).toHaveCount(2);
+	await expect(page.locator('[data-testid=attachment-row]').first()).toContainText('dropped.pdf');
+
 	// (6) capture DOI
 	await page.goto('/library');
 	await page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
