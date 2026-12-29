@@ -1,0 +1,141 @@
+<script lang="ts">
+	import * as api from '#lib/api.js';
+	import type {
+		CollectionSummary,
+		ReferenceInput,
+		ReferenceSummary,
+		TagSummary
+	} from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import {
+		Sheet,
+		SheetContent,
+		SheetFooter,
+		SheetHeader,
+		SheetTitle
+	} from '#lib/components/ui/sheet/index.js';
+	import ReferenceForm from './reference-form.svelte';
+	import CollectionMembership from './collection-membership.svelte';
+	import AttachmentPanel from '#lib/components/attachments/attachment-panel.svelte';
+
+	let {
+		open = $bindable(false),
+		reference,
+		tags,
+		collections,
+		onMutated
+	}: {
+		open?: boolean;
+		reference: ReferenceSummary;
+		tags: TagSummary[];
+		collections: CollectionSummary[];
+		/** Called after a successful save or delete so the list can refresh. */
+		onMutated?: () => void | Promise<void>;
+	} = $props();
+
+	function draftFrom(ref: ReferenceSummary): ReferenceInput {
+		return {
+			citationKey: ref.citationKey,
+			entryType: ref.entryType,
+			title: ref.title,
+			authors: ref.authors ?? [],
+			year: ref.year,
+			date: ref.date,
+			journal: ref.journal,
+			booktitle: ref.booktitle,
+			publisher: ref.publisher,
+			volume: ref.volume,
+			issue: ref.issue,
+			pages: ref.pages,
+			edition: ref.edition,
+			doi: ref.doi,
+			url: ref.url,
+			isbn: ref.isbn,
+			issn: ref.issn,
+			abstract: ref.abstract,
+			keywords: ref.keywords,
+			language: ref.language,
+			extra: ref.extra ?? {},
+			tagIds: (ref.tags ?? []).map((t: { id: string }) => t.id)
+		};
+	}
+
+	// The parent mounts this component keyed by reference.id, so this
+	// one-time draft build from the prop is correct for the whole session.
+	let value = $state(draftFrom(reference));
+	let saving = $state(false);
+	let actionError = $state<string | null>(null);
+	let actionErrorCode = $state<string | null>(null);
+
+	function showError(err: unknown) {
+		actionError = err instanceof Error ? err.message : 'Something went wrong.';
+		actionErrorCode = err instanceof api.ApiError ? `HTTP ${err.status}` : null;
+	}
+
+	async function save() {
+		if (saving) return;
+		saving = true;
+		try {
+			await api.updateReference(reference.id, value);
+			open = false;
+			await onMutated?.();
+		} catch (err) {
+			showError(err);
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function del() {
+		if (!confirm('Delete reference?')) return;
+		try {
+			await api.deleteReference(reference.id);
+			open = false;
+			await onMutated?.();
+		} catch (err) {
+			showError(err);
+		}
+	}
+</script>
+
+<Sheet bind:open>
+	<SheetContent data-testid="edit-drawer" class="overflow-y-auto">
+		<SheetHeader>
+			<SheetTitle>Edit reference</SheetTitle>
+		</SheetHeader>
+
+		{#if actionError}
+			<div
+				data-testid="drawer-error"
+				role="alert"
+				class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+			>
+				<p>{actionError}</p>
+				{#if actionErrorCode}<p data-testid="drawer-error-code" class="font-mono text-xs">
+						{actionErrorCode}
+					</p>{/if}
+			</div>
+		{/if}
+
+		<div class="space-y-4">
+			<ReferenceForm {tags} {value} />
+			<CollectionMembership {collections} referenceId={reference.id} />
+			<AttachmentPanel referenceId={reference.id} />
+		</div>
+
+		<SheetFooter>
+			<Button variant="destructive" data-testid="drawer-delete" disabled={saving} onclick={del}>
+				Delete
+			</Button>
+			<Button
+				variant="outline"
+				data-testid="drawer-cancel"
+				disabled={saving}
+				onclick={() => (open = false)}
+			>
+				Cancel
+			</Button>
+			<Button data-testid="drawer-save" disabled={saving} onclick={save}>Save</Button>
+		</SheetFooter>
+	</SheetContent>
+</Sheet>

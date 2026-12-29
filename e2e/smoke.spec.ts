@@ -68,6 +68,16 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	]);
 	expect(download.suggestedFilename()).toBe('pergamum-export.bib');
 
+	// (7a) edit via the pencil icon opens the drawer in place (no navigation)
+	await page.locator('[data-testid=reference-row] [data-testid=row-edit]').first().click();
+	await expect(page.getByTestId('edit-drawer')).toBeVisible();
+	await expect(page).toHaveURL(/\/library/);
+	await page.getByTestId('editor-title').fill('Drawer edit');
+	await page.getByTestId('drawer-save').click();
+	await expect(page.getByTestId('edit-drawer')).toBeHidden();
+	await expect(page).toHaveURL(/\/library/);
+	await expect(page.locator('[data-testid=reference-row]').first()).toContainText('Drawer edit');
+
 	// (7b) pagination info + per-row delete from the library list
 	await expect(page.getByTestId('pagination-info')).toContainText('1–3 of 3');
 	page.on('dialog', (dialog) => void dialog.accept());

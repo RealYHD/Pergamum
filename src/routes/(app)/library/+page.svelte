@@ -23,6 +23,9 @@
 		TableRow
 	} from '#lib/components/ui/table/index.js';
 	import { onMount } from 'svelte';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import ReferenceDrawer from '#lib/components/editor/reference-drawer.svelte';
 
 	let { data }: PageProps = $props();
 	let references = $state<ReferenceSummary[]>(data.references);
@@ -56,6 +59,17 @@
 	let importFormat = $state<'bibtex' | 'ris'>('bibtex');
 	let importText = $state('');
 	let importReport = $state<ImportReport | null>(null);
+	let drawerOpen = $state(false);
+	let editingRef = $state<ReferenceSummary | null>(null);
+
+	async function openEditor(id: string) {
+		try {
+			editingRef = await api.getReference(id);
+			drawerOpen = true;
+		} catch (err) {
+			showError(err);
+		}
+	}
 
 	const subtle = 'text-sm text-muted-foreground underline-offset-2 hover:underline';
 
@@ -395,7 +409,7 @@
 						<TableHead class="w-[3.5rem]">Year</TableHead>
 						<TableHead class="w-[9rem]">Journal</TableHead>
 						<TableHead class="w-[8rem]">Tags</TableHead>
-						<TableHead class="w-[7rem]">Actions</TableHead>
+						<TableHead class="w-[5rem]">Actions</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -426,24 +440,25 @@
 							</TableCell>
 							<TableCell>
 								<div class="flex gap-1">
-									<!-- Edit is an anchor placed after the key link, so the
-									     first <a> in a row stays the citation key (e2e). -->
+									<!-- Icon buttons only; the citation-key link above
+									     stays the first <a> in a row (e2e). -->
 									<Button
 										variant="ghost"
-										size="sm"
+										size="icon-sm"
 										data-testid="row-edit"
-										href={`/references/${r.id}`}
+										aria-label={`Edit ${r.title ?? r.citationKey}`}
+										onclick={() => openEditor(r.id)}
 									>
-										Edit
+										<PencilIcon />
 									</Button>
 									<Button
 										variant="ghost"
-										size="sm"
+										size="icon-sm"
 										data-testid="row-delete"
 										aria-label={`Delete ${r.title ?? r.citationKey}`}
 										onclick={() => deleteReferenceRow(r)}
 									>
-										Delete
+										<Trash2Icon />
 									</Button>
 								</div>
 							</TableCell>
@@ -587,5 +602,17 @@
 				</div>
 			</CardContent>
 		</Card>
+
+		{#if editingRef}
+			{#key editingRef.id}
+				<ReferenceDrawer
+					bind:open={drawerOpen}
+					reference={editingRef}
+					{tags}
+					{collections}
+					onMutated={refresh}
+				/>
+			{/key}
+		{/if}
 	</main>
 </div>
