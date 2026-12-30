@@ -4,6 +4,10 @@
  * Pages load data server-side via the services; every mutation from the UI
  * goes through here so the API (and its change_log) stays the single write
  * path. Shapes mirror src/routes/api/** — read those before changing this.
+ *
+ * Library scoping: functions whose route reads `?libraryId=` accept an
+ * optional trailing `libraryId`; undefined falls back to the server's
+ * default-library resolution.
  */
 import type { ReferenceInput } from '#lib/server/services/references.js';
 
@@ -76,6 +80,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	return (await res.json()) as T;
 }
 
+/**
+ * Append `libraryId` to an API path's query string when a library is pinned
+ * (library switcher seam); omitted entirely when undefined.
+ */
+function withLibraryId(path: string, libraryId?: string): string {
+	if (!libraryId) return path;
+	const join = path.includes('?') ? '&' : '?';
+	return `${path}${join}libraryId=${encodeURIComponent(libraryId)}`;
+}
+
 export function listReferences(
 	params: {
 		search?: string;
@@ -83,6 +97,7 @@ export function listReferences(
 		collectionId?: string;
 		limit?: number;
 		offset?: number;
+		libraryId?: string;
 	} = {}
 ): Promise<{ references: ReferenceSummary[]; count: number }> {
 	const sp = new URLSearchParams();
@@ -91,35 +106,53 @@ export function listReferences(
 	if (params.collectionId) sp.set('collectionId', params.collectionId);
 	if (params.limit !== undefined) sp.set('limit', String(params.limit));
 	if (params.offset !== undefined) sp.set('offset', String(params.offset));
+	if (params.libraryId) sp.set('libraryId', params.libraryId);
 	const query = sp.toString();
 	return request(query ? `/api/references?${query}` : '/api/references');
 }
 
-export function getReference(id: string): Promise<ReferenceSummary> {
-	return request(`/api/references/${id}`);
+export function getReference(id: string, libraryId?: string): Promise<ReferenceSummary> {
+	return request(withLibraryId(`/api/references/${id}`, libraryId));
 }
 
-export function createReference(input: ReferenceInput): Promise<ReferenceSummary> {
-	return request('/api/references', { method: 'POST', body: JSON.stringify(input) });
+export function createReference(
+	input: ReferenceInput,
+	libraryId?: string
+): Promise<ReferenceSummary> {
+	return request(withLibraryId('/api/references', libraryId), {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
 }
 
 export function updateReference(
 	id: string,
-	patch: Partial<ReferenceInput>
+	patch: Partial<ReferenceInput>,
+	libraryId?: string
 ): Promise<ReferenceSummary> {
-	return request(`/api/references/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+	return request(withLibraryId(`/api/references/${id}`, libraryId), {
+		method: 'PATCH',
+		body: JSON.stringify(patch)
+	});
 }
 
-export function deleteReference(id: string): Promise<unknown> {
-	return request(`/api/references/${id}`, { method: 'DELETE' });
+export function deleteReference(id: string, libraryId?: string): Promise<unknown> {
+	return request(withLibraryId(`/api/references/${id}`, libraryId), { method: 'DELETE' });
 }
 
-export function importText(format: 'bibtex' | 'ris', text: string): Promise<ImportReport> {
-	return request(`/api/import?format=${format}`, { method: 'POST', body: text });
+export function importText(
+	format: 'bibtex' | 'ris',
+	text: string,
+	libraryId?: string
+): Promise<ImportReport> {
+	return request(withLibraryId(`/api/import?format=${format}`, libraryId), {
+		method: 'POST',
+		body: text
+	});
 }
 
-export async function exportText(format: 'bibtex' | 'ris'): Promise<string> {
-	const res = await fetch(`/api/export?format=${format}`);
+export async function exportText(format: 'bibtex' | 'ris', libraryId?: string): Promise<string> {
+	const res = await fetch(withLibraryId(`/api/export?format=${format}`, libraryId));
 	if (!res.ok) throw new Error(`export failed (${res.status})`);
 	return res.text();
 }
@@ -128,34 +161,48 @@ export function lookup(identifier: string): Promise<LookupResult> {
 	return request('/api/lookup', { method: 'POST', body: JSON.stringify({ identifier }) });
 }
 
-export async function listAttachments(referenceId: string): Promise<AttachmentSummary[]> {
+export async function listAttachments(
+	referenceId: string,
+	libraryId?: string
+): Promise<AttachmentSummary[]> {
 	const res = await request<{ attachments: AttachmentSummary[] }>(
-		`/api/references/${referenceId}/attachments`
+		withLibraryId(`/api/references/${referenceId}/attachments`, libraryId)
 	);
 	return res.attachments;
 }
 
-export function uploadAttachment(referenceId: string, file: File): Promise<AttachmentSummary> {
+export function uploadAttachment(
+	referenceId: string,
+	file: File,
+	libraryId?: string
+): Promise<AttachmentSummary> {
 	const form = new FormData();
 	form.set('file', file);
-	return request(`/api/references/${referenceId}/attachments`, { method: 'POST', body: form });
+	return request(withLibraryId(`/api/references/${referenceId}/attachments`, libraryId), {
+		method: 'POST',
+		body: form
+	});
 }
 
-export function deleteAttachment(id: string): Promise<unknown> {
-	return request(`/api/attachments/${id}`, { method: 'DELETE' });
+export function deleteAttachment(id: string, libraryId?: string): Promise<unknown> {
+	return request(withLibraryId(`/api/attachments/${id}`, libraryId), { method: 'DELETE' });
 }
 
-export function attachmentDownloadUrl(id: string): string {
-	return `/api/attachments/${id}?download=1`;
+export function attachmentDownloadUrl(id: string, libraryId?: string): string {
+	return withLibraryId(`/api/attachments/${id}?download=1`, libraryId);
 }
 
-export function attachmentInlineUrl(id: string): string {
-	return `/api/attachments/${id}`;
+export function attachmentInlineUrl(id: string, libraryId?: string): string {
+	return withLibraryId(`/api/attachments/${id}`, libraryId);
 }
 
 /** Server-side PDF snapshot: fetch the reference's PDF (URL/DOI) and store it. */
-export function fetchPdf(referenceId: string, url?: string): Promise<AttachmentSummary> {
-	return request(`/api/references/${referenceId}/fetch-pdf`, {
+export function fetchPdf(
+	referenceId: string,
+	url?: string,
+	libraryId?: string
+): Promise<AttachmentSummary> {
+	return request(withLibraryId(`/api/references/${referenceId}/fetch-pdf`, libraryId), {
 		method: 'POST',
 		body: JSON.stringify(url ? { url } : {})
 	});
@@ -257,44 +304,55 @@ export function renderCitations(
 	});
 }
 
-export function listTags(): Promise<TagSummary[]> {
-	return request('/api/tags');
+export function listTags(libraryId?: string): Promise<TagSummary[]> {
+	return request(withLibraryId('/api/tags', libraryId));
 }
 
-export function createTag(input: { name: string; color?: string }): Promise<TagSummary> {
-	return request('/api/tags', { method: 'POST', body: JSON.stringify(input) });
+export function createTag(
+	input: { name: string; color?: string },
+	libraryId?: string
+): Promise<TagSummary> {
+	return request(withLibraryId('/api/tags', libraryId), {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
 }
 
-export function deleteTag(id: string): Promise<unknown> {
-	return request(`/api/tags/${id}`, { method: 'DELETE' });
+export function deleteTag(id: string, libraryId?: string): Promise<unknown> {
+	return request(withLibraryId(`/api/tags/${id}`, libraryId), { method: 'DELETE' });
 }
 
-export function listCollections(): Promise<CollectionSummary[]> {
-	return request('/api/collections');
+export function listCollections(libraryId?: string): Promise<CollectionSummary[]> {
+	return request(withLibraryId('/api/collections', libraryId));
 }
 
-export function createCollection(input: {
-	name: string;
-	parentId?: string;
-}): Promise<CollectionSummary> {
-	return request('/api/collections', { method: 'POST', body: JSON.stringify(input) });
+export function createCollection(
+	input: { name: string; parentId?: string },
+	libraryId?: string
+): Promise<CollectionSummary> {
+	return request(withLibraryId('/api/collections', libraryId), {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
 }
 
-export function deleteCollection(id: string): Promise<unknown> {
-	return request(`/api/collections/${id}`, { method: 'DELETE' });
+export function deleteCollection(id: string, libraryId?: string): Promise<unknown> {
+	return request(withLibraryId(`/api/collections/${id}`, libraryId), { method: 'DELETE' });
 }
 
 export function listCollectionReferences(
-	collectionId: string
+	collectionId: string,
+	libraryId?: string
 ): Promise<{ members: Array<{ reference: ReferenceSummary }> }> {
-	return request(`/api/collections/${collectionId}/references`);
+	return request(withLibraryId(`/api/collections/${collectionId}/references`, libraryId));
 }
 
 export function addReferenceToCollection(
 	collectionId: string,
-	referenceId: string
+	referenceId: string,
+	libraryId?: string
 ): Promise<unknown> {
-	return request(`/api/collections/${collectionId}/references`, {
+	return request(withLibraryId(`/api/collections/${collectionId}/references`, libraryId), {
 		method: 'POST',
 		body: JSON.stringify({ referenceId })
 	});
@@ -302,10 +360,14 @@ export function addReferenceToCollection(
 
 export function removeReferenceFromCollection(
 	collectionId: string,
-	referenceId: string
+	referenceId: string,
+	libraryId?: string
 ): Promise<unknown> {
 	return request(
-		`/api/collections/${collectionId}/references?referenceId=${encodeURIComponent(referenceId)}`,
+		withLibraryId(
+			`/api/collections/${collectionId}/references?referenceId=${encodeURIComponent(referenceId)}`,
+			libraryId
+		),
 		{ method: 'DELETE' }
 	);
 }

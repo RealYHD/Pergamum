@@ -64,6 +64,7 @@ import {
 	pollDeviceChallenge,
 	startDeviceChallenge
 } from './services/extension-device.js';
+import { LastOwnerError, listMembers, removeMember, setMemberRole } from './services/members.js';
 
 const TEST_USER_ID = 'pergamum-test-user';
 let libraryId: string;
@@ -833,5 +834,95 @@ describe('library invites', () => {
 		expect(await revokeInvite(inviteLibraryId, invite.id)).toBe(true);
 		expect(await revokeInvite(inviteLibraryId, invite.id)).toBe(false);
 		expect(await revokeInvite(inviteLibraryId, '00000000-0000-0000-0000-000000000000')).toBe(false);
+	});
+});
+
+describe('library members', () => {
+	const MEM_OWNER_ID = 'pergamum-test-members-owner';
+	const MEM_SECOND_ID = 'pergamum-test-members-second';
+	let membersLibraryId: string;
+
+	beforeAll(async () => {
+		for (const [id, name] of [
+			[MEM_OWNER_ID, 'Members Owner'],
+			[MEM_SECOND_ID, 'Members Second']
+		] as const) {
+			await db
+				.insert(user)
+				.values({ id, name, email: `${id}@example.invalid`, emailVerified: true })
+				.onConflictDoNothing();
+		}
+		const lib = await getOrCreateDefaultLibrary(MEM_OWNER_ID, 'Members Library');
+		membersLibraryId = lib.id;
+		// Robustness: wipe leftovers from a previously-crashed run so counts are exact.
+		await db.delete(libraryMember).where(eq(libraryMember.libraryId, membersLibraryId));
+		await db
+			.insert(libraryMember)
+			.values({ libraryId: membersLibraryId, userId: MEM_OWNER_ID, role: 'owner' });
+		await db
+			.insert(libraryMember)
+			.values({ libraryId: membersLibraryId, userId: MEM_SECOND_ID, role: 'viewer' });
+	});
+
+	afterAll(async () => {
+		// Cascade: user -> library + library_member rows.
+		for (const id of [MEM_OWNER_ID, MEM_SECOND_ID]) {
+			await db.delete(user).where(eq(user.id, id));
+		}
+	});
+
+	it('lists members with joined user info, oldest first, including self', async () => {
+		const members = await listMembers(membersLibraryId);
+		expect(members.map((m) => m.userId).sort()).toEqual([MEM_OWNER_ID, MEM_SECOND_ID].sort());
+		// Owner membership was created first -> ordered by createdAt asc.
+		expect(members[0]?.userId).toBe(MEM_OWNER_ID);
+		const self = members.find((m) => m.userId === MEM_OWNER_ID);
+		expect(self?.role).toBe('owner');
+		expect(self?.name).toBe('Members Owner');
+		expect(self?.email).toBe(`${MEM_OWNER_ID}@example.invalid`);
+		expect(self?.createdAt).toBeInstanceOf(Date);
+	});
+
+	it('setMemberRole changes a member role and reports false for non-members', async () => {
+		expect(await setMemberRole(membersLibraryId, MEM_SECOND_ID, 'editor')).toBe(true);
+		expect(
+			(await listMembers(membersLibraryId)).find((m) => m.userId === MEM_SECOND_ID)?.role
+		).toBe('editor');
+		expect(await setMemberRole(membersLibraryId, MEM_SECOND_ID, 'viewer')).toBe(true);
+		expect(
+			(await listMembers(membersLibraryId)).find((m) => m.userId === MEM_SECOND_ID)?.role
+		).toBe('viewer');
+
+		// No membership row -> false, not an error.
+		expect(await setMemberRole(membersLibraryId, 'no-such-member', 'editor')).toBe(false);
+		// 'owner' can never be granted through this path.
+		await expect(
+			setMemberRole(membersLibraryId, MEM_SECOND_ID, 'owner' as 'editor')
+		).rejects.toThrow('cannot promote via setMemberRole');
+	});
+
+	it('demoting the only owner throws LastOwnerError', async () => {
+		const ownerCount = (await listMembers(membersLibraryId)).filter((m) => m.role === 'owner');
+		expect(ownerCount).toHaveLength(1);
+		await expect(setMemberRole(membersLibraryId, MEM_OWNER_ID, 'editor')).rejects.toThrow(
+			LastOwnerError
+		);
+		await expect(setMemberRole(membersLibraryId, MEM_OWNER_ID, 'editor')).rejects.toThrow(
+			'cannot demote the last owner'
+		);
+		// Owner is unchanged after the failed demotion.
+		expect((await listMembers(membersLibraryId)).find((m) => m.userId === MEM_OWNER_ID)?.role).toBe(
+			'owner'
+		);
+	});
+
+	it('removing the only owner throws LastOwnerError; removing a non-member returns false', async () => {
+		await expect(removeMember(membersLibraryId, MEM_OWNER_ID)).rejects.toThrow(LastOwnerError);
+		await expect(removeMember(membersLibraryId, MEM_OWNER_ID)).rejects.toThrow(
+			'cannot remove the last owner'
+		);
+		expect(await removeMember(membersLibraryId, 'no-such-member')).toBe(false);
+		// Owner still present after the refused removal.
+		expect(await listMembers(membersLibraryId)).toHaveLength(2);
 	});
 });

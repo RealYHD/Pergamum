@@ -89,6 +89,22 @@ export async function resolveLibraryAccess(
 	return { libraryId, role };
 }
 
+/**
+ * Every library the user is a member of (library join library_member),
+ * oldest first so switcher ordering is stable. Empty array when the user has
+ * no memberships yet (before the default library is first touched).
+ */
+export async function listUserLibraries(
+	userId: string
+): Promise<Array<{ id: string; name: string; role: LibraryRole }>> {
+	return db
+		.select({ id: library.id, name: library.name, role: libraryMember.role })
+		.from(libraryMember)
+		.innerJoin(library, eq(libraryMember.libraryId, library.id))
+		.where(eq(libraryMember.userId, userId))
+		.orderBy(library.createdAt);
+}
+
 /** Resolve the library for a request: explicit id (must be a member) or the default. */
 export async function resolveLibraryId(
 	user: Pick<User, 'id'>,
