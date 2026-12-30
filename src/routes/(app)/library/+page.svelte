@@ -91,6 +91,9 @@
 
 	const subtle = 'text-sm text-muted-foreground underline-offset-2 hover:underline';
 
+	// Viewers get a read-only library: no create/edit/delete controls.
+	const readOnly = $derived(data.role === 'viewer');
+
 	const totalPages = $derived(Math.max(1, Math.ceil(totalCount / pageSize)));
 	const pageStart = $derived(totalCount === 0 ? 0 : (page - 1) * pageSize + 1);
 	const pageEnd = $derived(Math.min(page * pageSize, totalCount));
@@ -346,14 +349,16 @@
 				placeholder="Search..."
 				class="flex-1"
 			/>
-			<Button
-				variant="outline"
-				data-testid="import-export-open"
-				onclick={() => (importDrawerOpen = true)}
-			>
-				<ArrowLeftRightIcon />
-				Import / Export
-			</Button>
+			{#if !readOnly}
+				<Button
+					variant="outline"
+					data-testid="import-export-open"
+					onclick={() => (importDrawerOpen = true)}
+				>
+					<ArrowLeftRightIcon />
+					Import / Export
+				</Button>
+			{/if}
 		</div>
 
 		{#if actionError}
@@ -428,38 +433,40 @@
 			</div>
 		{/if}
 
-		<Card class="mb-4">
-			<CardHeader>
-				<CardTitle class="text-base">DOI Capture</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<div class="flex gap-2">
-					<Input
-						data-testid="capture-input"
-						bind:value={captureId}
-						placeholder="DOI, arXiv id, ISBN or doi.org URL"
-						class="flex-1"
-					/>
-					<Button size="sm" data-testid="capture-submit" onclick={capture}>Lookup</Button>
-				</div>
-				{#if preview}
-					<div data-testid="capture-preview" class="mt-2 rounded-md bg-muted p-2 text-sm">
-						<p class="font-medium">{preview.title} - {preview.year} - {preview.journal}</p>
-						<p>{(preview.authors ?? []).join(', ')}</p>
-						<p>{preview.doi}</p>
-					</div>
-					<div class="mt-2 flex gap-2">
+		{#if !readOnly}
+			<Card class="mb-4">
+				<CardHeader>
+					<CardTitle class="text-base">DOI Capture</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<div class="flex gap-2">
 						<Input
-							data-testid="capture-key"
-							bind:value={captureKey}
-							placeholder="citation key"
+							data-testid="capture-input"
+							bind:value={captureId}
+							placeholder="DOI, arXiv id, ISBN or doi.org URL"
 							class="flex-1"
 						/>
-						<Button size="sm" data-testid="capture-save" onclick={saveCapture}>Save</Button>
+						<Button size="sm" data-testid="capture-submit" onclick={capture}>Lookup</Button>
 					</div>
-				{/if}
-			</CardContent>
-		</Card>
+					{#if preview}
+						<div data-testid="capture-preview" class="mt-2 rounded-md bg-muted p-2 text-sm">
+							<p class="font-medium">{preview.title} - {preview.year} - {preview.journal}</p>
+							<p>{(preview.authors ?? []).join(', ')}</p>
+							<p>{preview.doi}</p>
+						</div>
+						<div class="mt-2 flex gap-2">
+							<Input
+								data-testid="capture-key"
+								bind:value={captureKey}
+								placeholder="citation key"
+								class="flex-1"
+							/>
+							<Button size="sm" data-testid="capture-save" onclick={saveCapture}>Save</Button>
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
+		{/if}
 
 		<div class="overflow-x-auto">
 			<Table class="w-full min-w-[46rem] table-fixed">
@@ -504,24 +511,26 @@
 								<div class="flex gap-1">
 									<!-- Icon buttons only; the citation-key link above
 									     stays the first <a> in a row (e2e). -->
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										data-testid="row-edit"
-										aria-label={`Edit ${r.title ?? r.citationKey}`}
-										onclick={() => openEditor(r.id)}
-									>
-										<PencilIcon />
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										data-testid="row-delete"
-										aria-label={`Delete ${r.title ?? r.citationKey}`}
-										onclick={() => deleteReferenceRow(r)}
-									>
-										<Trash2Icon />
-									</Button>
+									{#if !readOnly}
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											data-testid="row-edit"
+											aria-label={`Edit ${r.title ?? r.citationKey}`}
+											onclick={() => openEditor(r.id)}
+										>
+											<PencilIcon />
+										</Button>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											data-testid="row-delete"
+											aria-label={`Delete ${r.title ?? r.citationKey}`}
+											onclick={() => deleteReferenceRow(r)}
+										>
+											<Trash2Icon />
+										</Button>
+									{/if}
 								</div>
 							</TableCell>
 						</TableRow>
@@ -683,6 +692,7 @@
 					reference={editingRef}
 					{tags}
 					{collections}
+					role={data.role}
 					onMutated={refresh}
 				/>
 			{/key}

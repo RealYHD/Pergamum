@@ -38,6 +38,22 @@ export interface AttachmentSummary {
 	createdAt: string;
 }
 
+export interface MemberSummary {
+	userId: string;
+	name: string;
+	email: string;
+	role: 'owner' | 'editor' | 'viewer';
+	createdAt: string;
+}
+
+export interface InviteSummary {
+	id: string;
+	email: string;
+	role: 'editor' | 'viewer';
+	expiresAt: string;
+	createdAt: string;
+}
+
 export interface ImportReport {
 	imported: number;
 	skipped: Array<{ hint: string; reason: string }>;
@@ -368,6 +384,60 @@ export function removeReferenceFromCollection(
 			`/api/collections/${collectionId}/references?referenceId=${encodeURIComponent(referenceId)}`,
 			libraryId
 		),
+		{ method: 'DELETE' }
+	);
+}
+
+/**
+ * Library members/invites: the library id lives in the path
+ * (/api/libraries/<id>/members), so these never take ?libraryId=.
+ * Owner-only for writes — the API enforces it, this just surfaces errors.
+ */
+export async function listMembers(libraryId: string): Promise<MemberSummary[]> {
+	const res = await request<{ members: MemberSummary[] }>(
+		`/api/libraries/${encodeURIComponent(libraryId)}/members`
+	);
+	return res.members;
+}
+
+export function setMemberRole(
+	libraryId: string,
+	userId: string,
+	role: 'editor' | 'viewer'
+): Promise<unknown> {
+	return request(
+		`/api/libraries/${encodeURIComponent(libraryId)}/members/${encodeURIComponent(userId)}`,
+		{ method: 'PATCH', body: JSON.stringify({ role }) }
+	);
+}
+
+export function removeMember(libraryId: string, userId: string): Promise<void> {
+	return request(
+		`/api/libraries/${encodeURIComponent(libraryId)}/members/${encodeURIComponent(userId)}`,
+		{ method: 'DELETE' }
+	);
+}
+
+export async function listInvites(libraryId: string): Promise<InviteSummary[]> {
+	const res = await request<{ invites: InviteSummary[] }>(
+		`/api/libraries/${encodeURIComponent(libraryId)}/invites`
+	);
+	return res.invites;
+}
+
+export function createInvite(
+	libraryId: string,
+	input: { email: string; role: 'editor' | 'viewer' }
+): Promise<{ invite: InviteSummary; token: string }> {
+	return request(`/api/libraries/${encodeURIComponent(libraryId)}/invites`, {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
+}
+
+export function revokeInvite(libraryId: string, inviteId: string): Promise<void> {
+	return request(
+		`/api/libraries/${encodeURIComponent(libraryId)}/invites/${encodeURIComponent(inviteId)}`,
 		{ method: 'DELETE' }
 	);
 }

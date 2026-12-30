@@ -2,7 +2,7 @@
 	import { attachmentInlineUrl } from '#lib/api.js';
 	import AnnotatedViewer from '#lib/components/pdf/annotated-viewer.svelte';
 
-	let { data }: { data: { attachment: { id: string; filename: string; mimeType: string } } } =
+	let { data }: { data: { role: string; attachment: { id: string; filename: string; mimeType: string } } } =
 		$props();
 </script>
 
@@ -14,6 +14,7 @@
 	<AnnotatedViewer
 		attachmentId={data.attachment.id}
 		url={attachmentInlineUrl(data.attachment.id)}
+		readOnly={data.role === 'viewer'}
 	/>
 {:else}
 	<a href={attachmentInlineUrl(data.attachment.id)}>Download</a>

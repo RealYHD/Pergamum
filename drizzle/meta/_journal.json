@@ -64,6 +64,13 @@
       "when": 1798594442256,
       "tag": "0008_rich_tyger_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798596185026,
+      "tag": "0009_clear_zaladane",
+      "breakpoints": true
     }
   ]
 }

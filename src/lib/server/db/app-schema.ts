@@ -360,6 +360,13 @@ export const apiToken = pgTable(
 		prefix: text('prefix').notNull(),
 		// Reserved for future multi-user scoping; single-user issues 'full'.
 		scope: text('scope').notNull().default('full'),
+		// Phase 4 scoping: a token may be pinned to one library and capped at a
+		// max role. null + maxRole 'full' = legacy/unrestricted token (works
+		// across every library the owner can reach).
+		libraryId: uuid('library_id').references(() => library.id, { onDelete: 'cascade' }),
+		maxRole: text('max_role', { enum: ['owner', 'editor', 'viewer', 'full'] })
+			.notNull()
+			.default('full'),
 		lastUsedAt: timestamp('last_used_at'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},

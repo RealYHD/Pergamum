@@ -40,15 +40,36 @@ function fail(message: string) {
 	return { content: [{ type: 'text' as const, text: message }], isError: true };
 }
 
-function buildServer(userId: string): McpServer {
+/** Roles that may run write tools; 'viewer' is read-only, 'full' is legacy/unrestricted. */
+const WRITE_ROLES = new Set(['full', 'owner', 'editor']);
+
+interface TokenContext {
+	userId: string;
+	/** Library the PAT is pinned to; null = resolve the user's default library. */
+	libraryId: string | null;
+	maxRole: string;
+}
+
+function buildServer(ctx: TokenContext): McpServer {
+	const { userId, maxRole } = ctx;
 	const server = new McpServer(SERVER_INFO);
+
+	// Working library: token.libraryId ?? the user's default library,
+	// resolved once per server instance (each POST builds a fresh one).
+	let workingLibraryId: string | null = null;
+	const workingLibrary = async (): Promise<string> => {
+		workingLibraryId ??= ctx.libraryId ?? (await getOrCreateDefaultLibrary(userId)).id;
+		return workingLibraryId;
+	};
+	/** Write gate: every mutating tool calls this first; reads are always allowed. */
+	const canWrite = (): boolean => WRITE_ROLES.has(maxRole);
 
 	server.tool(
 		'search_references',
 		'Search the Pergamum library by title/key/author text.',
 		{ query: z.string().min(1), limit: z.number().int().positive().max(100).optional() },
 		async ({ query, limit }) => {
-			const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
+			const libraryId = await workingLibrary();
 			const { rows } = await listReferences(libraryId, {
 				search: query,
 				limit: limit ?? 20
@@ -71,7 +92,7 @@ function buildServer(userId: string): McpServer {
 		'Fetch one reference by its citation key (full field set).',
 		{ citationKey: z.string().min(1) },
 		async ({ citationKey }) => {
-			const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
+			const libraryId = await workingLibrary();
 			const { rows } = await listReferences(libraryId, {
 				search: citationKey,
 				limit: 50
@@ -96,7 +117,8 @@ function buildServer(userId: string): McpServer {
 			url: z.string().optional()
 		},
 		async (input) => {
-			const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
+			if (!canWrite()) return fail(`token maxRole "${maxRole}" does not allow writes`);
+			const libraryId = await workingLibrary();
 			try {
 				const row = await createReference(libraryId, input);
 				return text({ id: row.id, citationKey: row.citationKey });
@@ -109,7 +131,7 @@ function buildServer(userId: string): McpServer {
 	server.tool('list_styles', 'List the bundled CSL citation styles.', {}, () => text(listStyles()));
 
 	server.tool('list_collections', 'List the library collections.', {}, async () => {
-		const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
+		const libraryId = await workingLibrary();
 		const rows = await listCollections(libraryId);
 		return text(rows.map((c) => ({ id: c.id, name: c.name })));
 	});
@@ -126,7 +148,7 @@ function buildServer(userId: string): McpServer {
 			const styleId = style ?? 'apa';
 			const styleXml = readStyle(styleId);
 			if (styleXml === null) return fail(`unknown style: ${styleId}`);
-			const libraryId = (await getOrCreateDefaultLibrary(userId)).id;
+			const libraryId = await workingLibrary();
 			const { rows } = await listReferences(libraryId, { limit: 500 });
 			const byKey = new Map(rows.map((r) => [r.citationKey, r]));
 			const items = [];
@@ -180,7 +202,11 @@ async function handle(request: Request): Promise<Response> {
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true
 	});
-	const server = buildServer(verified.userId);
+	const server = buildServer({
+		userId: verified.userId,
+		libraryId: verified.libraryId,
+		maxRole: verified.maxRole
+	});
 	await server.connect(transport);
 	try {
 		return await transport.handleRequest(request, { parsedBody: body });

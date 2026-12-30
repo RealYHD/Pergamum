@@ -23,15 +23,20 @@
 		reference,
 		tags,
 		collections,
+		role = 'editor',
 		onMutated
 	}: {
 		open?: boolean;
 		reference: ReferenceSummary;
 		tags: TagSummary[];
 		collections: CollectionSummary[];
+		/** Library role; viewers get a read-only drawer (save/delete disabled). */
+		role?: 'owner' | 'editor' | 'viewer';
 		/** Called after a successful save or delete so the list can refresh. */
 		onMutated?: () => void | Promise<void>;
 	} = $props();
+
+	const readOnly = $derived(role === 'viewer');
 
 	function draftFrom(ref: ReferenceSummary): ReferenceInput {
 		return {
@@ -73,7 +78,7 @@
 	}
 
 	async function save() {
-		if (saving) return;
+		if (readOnly || saving) return;
 		saving = true;
 		try {
 			await api.updateReference(reference.id, value);
@@ -87,6 +92,7 @@
 	}
 
 	async function del() {
+		if (readOnly) return;
 		if (!confirm('Delete reference?')) return;
 		try {
 			await api.deleteReference(reference.id);
@@ -124,7 +130,12 @@
 		</div>
 
 		<SheetFooter class="border-t bg-popover px-6 py-4">
-			<Button variant="destructive" data-testid="drawer-delete" disabled={saving} onclick={del}>
+			<Button
+				variant="destructive"
+				data-testid="drawer-delete"
+				disabled={saving || readOnly}
+				onclick={del}
+			>
 				Delete
 			</Button>
 			<Button
@@ -135,7 +146,7 @@
 			>
 				Cancel
 			</Button>
-			<Button data-testid="drawer-save" disabled={saving} onclick={save}>Save</Button>
+			<Button data-testid="drawer-save" disabled={saving || readOnly} onclick={save}>Save</Button>
 		</SheetFooter>
 	</SheetContent>
 </Sheet>

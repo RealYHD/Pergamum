@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { db } from './db.js';
-import { library, libraryInvite, libraryMember, user } from './db/schema.js';
+import { library, libraryInvite, libraryMember, user, apiToken } from './db/schema.js';
 import {
 	ForbiddenError,
 	LibraryNotFoundError,
@@ -65,6 +65,7 @@ import {
 	startDeviceChallenge
 } from './services/extension-device.js';
 import { LastOwnerError, listMembers, removeMember, setMemberRole } from './services/members.js';
+import { createToken, listTokens, verifyToken } from './services/tokens.js';
 
 const TEST_USER_ID = 'pergamum-test-user';
 let libraryId: string;
@@ -924,5 +925,66 @@ describe('library members', () => {
 		expect(await removeMember(membersLibraryId, 'no-such-member')).toBe(false);
 		// Owner still present after the refused removal.
 		expect(await listMembers(membersLibraryId)).toHaveLength(2);
+	});
+});
+
+describe('api token scoping', () => {
+	// Tokens are minted for TEST_USER_ID against its own library; the file-level
+	// afterAll deletes that user, which cascades to every api_token row. The
+	// explicit wipe below is belt-and-braces so a crashed run cannot leak rows.
+	afterAll(async () => {
+		await db.delete(apiToken).where(eq(apiToken.userId, TEST_USER_ID));
+	});
+
+	it('persists libraryId + maxRole through createToken and verifyToken', async () => {
+		const created = await createToken(TEST_USER_ID, 'scoped-token', {
+			libraryId,
+			maxRole: 'viewer'
+		});
+		const verified = await verifyToken(created.plaintext);
+		expect(verified).not.toBeNull();
+		expect(verified?.id).toBe(created.id);
+		expect(verified?.userId).toBe(TEST_USER_ID);
+		expect(verified?.libraryId).toBe(libraryId);
+		expect(verified?.maxRole).toBe('viewer');
+		expect(verified?.scope).toBe('full');
+
+		// Verification still records usage.
+		const [row] = await db.select().from(apiToken).where(eq(apiToken.id, created.id));
+		expect(row?.lastUsedAt).not.toBeNull();
+
+		// Listings expose the scoping (and never the hash).
+		const listed = await listTokens(TEST_USER_ID);
+		const summary = listed.find((t) => t.id === created.id);
+		expect(summary?.libraryId).toBe(libraryId);
+		expect(summary?.maxRole).toBe('viewer');
+		expect(summary).not.toHaveProperty('tokenHash');
+
+		await db.delete(apiToken).where(eq(apiToken.id, created.id));
+	});
+
+	it('keeps a legacy token unrestricted: libraryId null, maxRole full', async () => {
+		const created = await createToken(TEST_USER_ID, 'legacy-token');
+		const verified = await verifyToken(created.plaintext);
+		expect(verified?.libraryId).toBeNull();
+		expect(verified?.maxRole).toBe('full');
+
+		const summary = (await listTokens(TEST_USER_ID)).find((t) => t.id === created.id);
+		expect(summary?.libraryId).toBeNull();
+		expect(summary?.maxRole).toBe('full');
+
+		await db.delete(apiToken).where(eq(apiToken.id, created.id));
+	});
+
+	it('stores an explicit maxRole alongside the library pin', async () => {
+		const created = await createToken(TEST_USER_ID, 'editor-token', {
+			libraryId,
+			maxRole: 'editor'
+		});
+		const verified = await verifyToken(created.plaintext);
+		expect(verified?.libraryId).toBe(libraryId);
+		expect(verified?.maxRole).toBe('editor');
+
+		await db.delete(apiToken).where(eq(apiToken.id, created.id));
 	});
 });

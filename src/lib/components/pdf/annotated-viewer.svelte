@@ -26,7 +26,11 @@
 
 	pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
-	let { attachmentId, url }: { attachmentId: string; url: string } = $props();
+	let {
+		attachmentId,
+		url,
+		readOnly = false
+	}: { attachmentId: string; url: string; readOnly?: boolean } = $props();
 
 	const SCALE = 1.5;
 	const COLORS = ['#facc15', '#f9a8d4', '#93c5fd', '#86efac', '#fca5a5'];
@@ -158,6 +162,7 @@
 	}
 
 	async function onMouseUp(event: MouseEvent) {
+		if (readOnly) return;
 		if (noteMode) return;
 		if (
 			(event.target as HTMLElement).closest(
@@ -201,6 +206,7 @@
 	}
 
 	async function onPageClick(event: MouseEvent) {
+		if (readOnly) return;
 		if (!noteMode) return;
 		const wrap = pageWrapFromEvent(event);
 		if (!wrap) return;
@@ -273,6 +279,7 @@
 				size="sm"
 				data-testid="annotation-note-mode"
 				aria-pressed={noteMode}
+				disabled={readOnly}
 				onclick={() => (noteMode = !noteMode)}
 			>
 				{noteMode ? 'Click a page to place note…' : 'Add note'}

@@ -11,7 +11,7 @@ const _PAGE_SIZE = 50;
 
 export const load: PageServerLoad = async (event) => {
 	if (!event.locals.user) throw new Error('unauthorized');
-	const { libraryId } = await resolveLibraryAccess(
+	const { libraryId, role } = await resolveLibraryAccess(
 		event.locals.user,
 		event.url.searchParams.get('libraryId')
 	).catch((error: unknown): never => {
@@ -24,5 +24,5 @@ export const load: PageServerLoad = async (event) => {
 		listCollections(libraryId)
 	]);
 	const { rows, count } = refs;
-	return { references: rows, count, pageSize: _PAGE_SIZE, tags, collections };
+	return { references: rows, count, pageSize: _PAGE_SIZE, tags, collections, role };
 };

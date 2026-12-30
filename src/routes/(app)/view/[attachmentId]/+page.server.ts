@@ -5,7 +5,7 @@ import { getAttachmentForDownload } from '#lib/server/services/attachments.js';
 
 export const load: PageServerLoad = async (event) => {
 	if (!event.locals.user) redirect(302, '/login');
-	const { libraryId } = await resolveLibraryAccess(
+	const { libraryId, role } = await resolveLibraryAccess(
 		event.locals.user,
 		event.url.searchParams.get('libraryId')
 	).catch((error: unknown): never => {
@@ -16,6 +16,7 @@ export const load: PageServerLoad = async (event) => {
 	if (!attachment) redirect(302, '/library');
 	// Metadata only; the bytes stream from /api/attachments/<id>.
 	return {
+		role,
 		attachment: {
 			id: attachment.id,
 			filename: attachment.filename,
