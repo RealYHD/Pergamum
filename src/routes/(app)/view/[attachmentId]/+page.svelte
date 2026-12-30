@@ -2,7 +2,9 @@
 	import { attachmentInlineUrl } from '#lib/api.js';
 	import AnnotatedViewer from '#lib/components/pdf/annotated-viewer.svelte';
 
-	let { data }: { data: { role: string; attachment: { id: string; filename: string; mimeType: string } } } =
+	let {
+		data
+	}: { data: { role: string; attachment: { id: string; filename: string; mimeType: string } } } =
 		$props();
 </script>
 
