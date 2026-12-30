@@ -8,7 +8,13 @@ import {
 	typeNotAllowed,
 	unauthorized
 } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import {
 	AttachmentTooLargeError,
 	AttachmentTypeNotAllowedError,
@@ -66,17 +72,19 @@ export const POST: RequestHandler = async (event) => {
 		data = new Uint8Array(await file.arrayBuffer());
 	}
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const row = await uploadAttachment(libraryId, event.params.id, {
+		requireRole(access, 'editor', 'owner');
+		const row = await uploadAttachment(access.libraryId, event.params.id, {
 			filename,
 			mimeType,
 			data
 		});
 		return json(row, { status: 201 });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof ReferenceNotFoundError) return notFound('reference');
 		if (err instanceof AttachmentTooLargeError) return tooLarge(err.message);

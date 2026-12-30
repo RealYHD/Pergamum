@@ -41,6 +41,18 @@
 	let totalCount = $state(data.count);
 	let page = $state(1);
 	let pageSize = $state(data.pageSize ?? 50);
+	// Switching libraries via the header switcher re-runs the load on the
+	// same route; resync server state instead of keeping the previous
+	// library's rows. $effect, not $derived: refresh() mutates these.
+	$effect(() => {
+		const id = data.libraryId;
+		references = data.references;
+		totalCount = data.count;
+		tags = data.tags;
+		collections = data.collections;
+		page = 1;
+		void id;
+	});
 	let actionError = $state<string | null>(null);
 	let actionErrorCode = $state<string | null>(null);
 	let tags = $state<TagSummary[]>(data.tags);

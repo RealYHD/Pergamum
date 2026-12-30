@@ -389,6 +389,19 @@ export function removeReferenceFromCollection(
 }
 
 /**
+ * Every library the caller belongs to: {id, name, role}, oldest first —
+ * the client-side view of GET /api/libraries (library switcher seam).
+ */
+export async function listLibraries(): Promise<
+	Array<{ id: string; name: string; role: 'owner' | 'editor' | 'viewer' }>
+> {
+	const res = await request<{
+		libraries: Array<{ id: string; name: string; role: 'owner' | 'editor' | 'viewer' }>;
+	}>('/api/libraries');
+	return res.libraries;
+}
+
+/**
  * Library members/invites: the library id lives in the path
  * (/api/libraries/<id>/members), so these never take ?libraryId=.
  * Owner-only for writes — the API enforces it, this just surfaces errors.

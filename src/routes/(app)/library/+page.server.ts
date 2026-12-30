@@ -24,5 +24,5 @@ export const load: PageServerLoad = async (event) => {
 		listCollections(libraryId)
 	]);
 	const { rows, count } = refs;
-	return { references: rows, count, pageSize: _PAGE_SIZE, tags, collections, role };
+	return { libraryId, references: rows, count, pageSize: _PAGE_SIZE, tags, collections, role };
 };

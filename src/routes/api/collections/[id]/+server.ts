@@ -7,7 +7,13 @@ import {
 	requireUser,
 	unauthorized
 } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import {
 	CollectionNotFoundError,
 	deleteCollection,
@@ -41,14 +47,16 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	if (typeof body !== 'object' || body === null) return badRequest('JSON object body required');
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const row = await updateCollection(libraryId, event.params.id, body);
+		requireRole(access, 'editor', 'owner');
+		const row = await updateCollection(access.libraryId, event.params.id, body);
 		if (!row) return notFound('collection');
 		return json(row);
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof CollectionNotFoundError) {
 			return badRequest('parent collection not found in library');
@@ -63,14 +71,16 @@ export const PATCH: RequestHandler = async (event) => {
 export const DELETE: RequestHandler = async (event) => {
 	if (!requireUser(event.locals.user)) return unauthorized();
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const ok = await deleteCollection(libraryId, event.params.id);
+		requireRole(access, 'editor', 'owner');
+		const ok = await deleteCollection(access.libraryId, event.params.id);
 		if (!ok) return notFound('collection');
 		return json({ deleted: true });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		throw err;
 	}

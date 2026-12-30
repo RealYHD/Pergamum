@@ -7,7 +7,13 @@ import {
 	requireUser,
 	unauthorized
 } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import { createTag, listTags } from '#lib/server/services/tags.js';
 
 export const GET: RequestHandler = async (event) => {
@@ -37,13 +43,15 @@ export const POST: RequestHandler = async (event) => {
 		typeof body === 'object' && body !== null ? (body as { name?: unknown }).name : undefined;
 	if (typeof name !== 'string' || name.trim() === '') return badRequest('name is required');
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const row = await createTag(libraryId, body as { name: string; color?: string | null });
+		requireRole(access, 'editor', 'owner');
+		const row = await createTag(access.libraryId, body as { name: string; color?: string | null });
 		return json(row, { status: 201 });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (isUniqueViolation(err)) {
 			return json({ error: 'tag name already exists in this library' }, { status: 409 });

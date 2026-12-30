@@ -7,7 +7,13 @@ import {
 	requireUser,
 	unauthorized
 } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import {
 	TagNotInLibraryError,
 	deleteReference,
@@ -41,14 +47,16 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	if (typeof body !== 'object' || body === null) return badRequest('JSON object body required');
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const row = await updateReference(libraryId, event.params.id, body);
+		requireRole(access, 'editor', 'owner');
+		const row = await updateReference(access.libraryId, event.params.id, body);
 		if (!row) return notFound('reference');
 		return json(row);
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof TagNotInLibraryError) return badRequest(err.message);
 		if (isUniqueViolation(err)) {
@@ -61,14 +69,16 @@ export const PATCH: RequestHandler = async (event) => {
 export const DELETE: RequestHandler = async (event) => {
 	if (!requireUser(event.locals.user)) return unauthorized();
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const ok = await deleteReference(libraryId, event.params.id);
+		requireRole(access, 'editor', 'owner');
+		const ok = await deleteReference(access.libraryId, event.params.id);
 		if (!ok) return notFound('reference');
 		return json({ deleted: true });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		throw err;
 	}

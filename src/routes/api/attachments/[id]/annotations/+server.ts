@@ -1,7 +1,13 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { badRequest, notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import {
 	AttachmentNotFoundError,
 	createAnnotation,
@@ -72,9 +78,13 @@ export const POST: RequestHandler = async (event) => {
 	const input = parseInput(body);
 	if (!input) return badRequest('invalid annotation');
 	try {
-		const libraryId = await resolveLibraryId(event.locals.user, null);
-		return json(await createAnnotation(libraryId, event.params.id, input), { status: 201 });
+		const access = await resolveLibraryAccess(event.locals.user, null);
+		requireRole(access, 'editor', 'owner');
+		return json(await createAnnotation(access.libraryId, event.params.id, input), {
+			status: 201
+		});
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof AttachmentNotFoundError) return notFound('attachment');
 		throw err;

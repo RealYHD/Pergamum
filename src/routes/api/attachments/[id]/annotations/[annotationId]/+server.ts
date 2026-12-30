@@ -1,7 +1,12 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { badRequest, notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess
+} from '#lib/server/services/library.js';
 import {
 	AnnotationNotFoundError,
 	AttachmentNotFoundError,
@@ -66,11 +71,13 @@ export const PATCH: RequestHandler = async (event) => {
 	const patch = parsePatch(body);
 	if (!patch) return badRequest('invalid annotation patch');
 	try {
-		const libraryId = await resolveLibraryId(event.locals.user, null);
+		const access = await resolveLibraryAccess(event.locals.user, null);
+		requireRole(access, 'editor', 'owner');
 		return json(
-			await updateAnnotation(libraryId, event.params.id, event.params.annotationId, patch)
+			await updateAnnotation(access.libraryId, event.params.id, event.params.annotationId, patch)
 		);
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof AttachmentNotFoundError) return notFound('attachment');
 		if (err instanceof AnnotationNotFoundError) return notFound('annotation');
@@ -81,11 +88,17 @@ export const PATCH: RequestHandler = async (event) => {
 export const DELETE: RequestHandler = async (event) => {
 	if (!requireUser(event.locals.user)) return unauthorized();
 	try {
-		const libraryId = await resolveLibraryId(event.locals.user, null);
-		const deleted = await deleteAnnotation(libraryId, event.params.id, event.params.annotationId);
+		const access = await resolveLibraryAccess(event.locals.user, null);
+		requireRole(access, 'editor', 'owner');
+		const deleted = await deleteAnnotation(
+			access.libraryId,
+			event.params.id,
+			event.params.annotationId
+		);
 		if (!deleted) return notFound('annotation');
 		return new Response(null, { status: 204 });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof AttachmentNotFoundError) return notFound('attachment');
 		if (err instanceof AnnotationNotFoundError) return notFound('annotation');

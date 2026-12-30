@@ -1,7 +1,13 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { badRequest, notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import {
 	CollectionNotFoundError,
 	addReferenceToCollection,
@@ -41,13 +47,15 @@ export const POST: RequestHandler = async (event) => {
 		return badRequest('referenceId is required');
 	}
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const added = await addReferenceToCollection(libraryId, event.params.id, referenceId);
+		requireRole(access, 'editor', 'owner');
+		const added = await addReferenceToCollection(access.libraryId, event.params.id, referenceId);
 		return json({ added });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof CollectionNotFoundError) return notFound('collection');
 		return badRequest(err instanceof Error ? err.message : 'invalid request');
@@ -59,14 +67,20 @@ export const DELETE: RequestHandler = async (event) => {
 	const referenceId = event.url.searchParams.get('referenceId');
 	if (!referenceId) return badRequest('referenceId query param is required');
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const removed = await removeReferenceFromCollection(libraryId, event.params.id, referenceId);
+		requireRole(access, 'editor', 'owner');
+		const removed = await removeReferenceFromCollection(
+			access.libraryId,
+			event.params.id,
+			referenceId
+		);
 		if (!removed) return notFound('collection membership');
 		return json({ removed: true });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof CollectionNotFoundError) return notFound('collection');
 		throw err;

@@ -7,7 +7,13 @@ import {
 	requireUser,
 	unauthorized
 } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import {
 	TagNotInLibraryError,
 	createReference,
@@ -53,13 +59,15 @@ export const POST: RequestHandler = async (event) => {
 		return badRequest('citationKey is required');
 	}
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const row = await createReference(libraryId, body as ReferenceInput);
+		requireRole(access, 'editor', 'owner');
+		const row = await createReference(access.libraryId, body as ReferenceInput);
 		return json(row, { status: 201 });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		if (err instanceof TagNotInLibraryError) return badRequest(err.message);
 		if (isUniqueViolation(err)) {

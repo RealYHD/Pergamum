@@ -1,7 +1,12 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { badRequest, notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess
+} from '#lib/server/services/library.js';
 import { importText, parseFormat } from '#lib/server/services/interchange.js';
 
 /**
@@ -16,12 +21,14 @@ export const POST: RequestHandler = async (event) => {
 	const text = await event.request.text();
 	if (text.trim() === '') return badRequest('empty import body');
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		return json(await importText(libraryId, format, text));
+		requireRole(access, 'editor', 'owner');
+		return json(await importText(access.libraryId, format, text));
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		throw err;
 	}

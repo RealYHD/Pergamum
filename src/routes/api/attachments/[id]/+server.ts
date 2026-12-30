@@ -1,7 +1,13 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { notFound, requireUser, unauthorized } from '#lib/server/api-guard.js';
-import { LibraryNotFoundError, resolveLibraryId } from '#lib/server/services/library.js';
+import {
+	ForbiddenError,
+	LibraryNotFoundError,
+	requireRole,
+	resolveLibraryAccess,
+	resolveLibraryId
+} from '#lib/server/services/library.js';
 import { deleteAttachment, getAttachmentForDownload } from '#lib/server/services/attachments.js';
 
 export const GET: RequestHandler = async (event) => {
@@ -34,14 +40,16 @@ export const GET: RequestHandler = async (event) => {
 export const DELETE: RequestHandler = async (event) => {
 	if (!requireUser(event.locals.user)) return unauthorized();
 	try {
-		const libraryId = await resolveLibraryId(
+		const access = await resolveLibraryAccess(
 			event.locals.user,
 			event.url.searchParams.get('libraryId')
 		);
-		const ok = await deleteAttachment(libraryId, event.params.id);
+		requireRole(access, 'editor', 'owner');
+		const ok = await deleteAttachment(access.libraryId, event.params.id);
 		if (!ok) return notFound('attachment');
 		return json({ deleted: true });
 	} catch (err) {
+		if (err instanceof ForbiddenError) return json({ error: 'forbidden' }, { status: 403 });
 		if (err instanceof LibraryNotFoundError) return notFound('library');
 		throw err;
 	}
