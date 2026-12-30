@@ -57,6 +57,13 @@
       "when": 1798588433514,
       "tag": "0007_salty_ronan",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798594442256,
+      "tag": "0008_rich_tyger_tiger",
+      "breakpoints": true
     }
   ]
 }

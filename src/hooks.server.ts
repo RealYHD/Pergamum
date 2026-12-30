@@ -6,6 +6,7 @@ import { auth } from '#lib/auth.js';
 import { isSignupClosed } from '#lib/auth.js';
 import { db } from '#lib/server/db.js';
 import { user } from '#lib/server/db/schema.js';
+import { claimInvitesForUser } from '#lib/server/services/invites.js';
 import { verifyToken } from '#lib/server/services/tokens.js';
 
 /**
@@ -72,6 +73,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 				const [tokenUser] = await db.select().from(user).where(eq(user.id, verified.userId));
 				if (tokenUser) event.locals.user = tokenUser;
 			}
+		}
+	}
+
+	// Claim any pending library invites addressed to this user (Phase 2).
+	// Must never break a request: any failure (DB down, bad row) is swallowed.
+	if (event.locals.user) {
+		try {
+			await claimInvitesForUser(event.locals.user.id, event.locals.user.email);
+		} catch {
+			// claiming is best-effort; the request proceeds unclaimed
 		}
 	}
 

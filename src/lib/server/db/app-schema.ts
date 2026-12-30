@@ -79,6 +79,38 @@ export const libraryMember = pgTable(
 	]
 );
 
+/**
+ * Library invites (Phase 2): an owner invites by email; the invitee's next
+ * authenticated request auto-claims membership (claimInvitesForUser in
+ * hooks.server.ts). Only the sha256 hash of the token is stored — the
+ * plaintext is returned once at creation. Invites can never carry 'owner'.
+ */
+export const libraryInvite = pgTable(
+	'library_invite',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		libraryId: uuid('library_id')
+			.notNull()
+			.references(() => library.id, { onDelete: 'cascade' }),
+		email: text('email').notNull(),
+		role: text('role', { enum: ['editor', 'viewer'] })
+			.notNull()
+			.default('viewer'),
+		tokenHash: text('token_hash').notNull(),
+		createdBy: text('created_by')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		expiresAt: timestamp('expires_at').notNull(),
+		acceptedAt: timestamp('accepted_at'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [
+		uniqueIndex('library_invite_token_hash_idx').on(table.tokenHash),
+		index('library_invite_library_idx').on(table.libraryId),
+		index('library_invite_email_idx').on(table.email)
+	]
+);
+
 export const reference = pgTable(
 	'reference',
 	{

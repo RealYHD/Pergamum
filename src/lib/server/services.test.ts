@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { db } from './db.js';
-import { library, libraryMember, user } from './db/schema.js';
+import { library, libraryInvite, libraryMember, user } from './db/schema.js';
 import {
 	ForbiddenError,
 	LibraryNotFoundError,
@@ -51,6 +51,14 @@ import {
 } from './services/annotations.js';
 import { currentVersion, getChanges } from './services/delta.js';
 import { isUniqueViolation } from './api-guard.js';
+import { isAdmin } from './services/admin.js';
+import {
+	claimInvitesForUser,
+	createInvite,
+	hashInviteToken,
+	listInvites,
+	revokeInvite
+} from './services/invites.js';
 import {
 	approveDeviceChallenge,
 	pollDeviceChallenge,
@@ -662,5 +670,168 @@ describe('extension device connect', () => {
 		expect(first.status).toBe('approved');
 		expect(first.pat?.startsWith('pgt_')).toBe(true);
 		expect(await pollDeviceChallenge(code)).toEqual({ status: 'pending' }); // consumed
+	});
+});
+
+describe('library invites', () => {
+	const INVITER_ID = 'pergamum-test-inviter';
+	const INVITEE_ID = 'pergamum-test-invitee';
+	const INVITEE_EMAIL = 'pergamum-test-invitee@example.invalid';
+	let inviteLibraryId: string;
+
+	beforeAll(async () => {
+		for (const [id, name] of [
+			[INVITER_ID, 'Invite Owner'],
+			[INVITEE_ID, 'Invite Recipient']
+		] as const) {
+			await db
+				.insert(user)
+				.values({ id, name, email: `${id}@example.invalid`, emailVerified: true })
+				.onConflictDoNothing();
+		}
+		const lib = await getOrCreateDefaultLibrary(INVITER_ID, 'Invite Library');
+		inviteLibraryId = lib.id;
+		// Robustness: wipe leftovers from a previously-crashed run so counts are exact.
+		await db.delete(libraryInvite).where(eq(libraryInvite.libraryId, inviteLibraryId));
+		await db
+			.delete(libraryMember)
+			.where(
+				and(eq(libraryMember.libraryId, inviteLibraryId), eq(libraryMember.userId, INVITEE_ID))
+			);
+	});
+
+	afterAll(async () => {
+		// Cascade: invitee membership + inviter -> library -> invites.
+		for (const id of [INVITEE_ID, INVITER_ID]) {
+			await db.delete(user).where(eq(user.id, id));
+		}
+	});
+
+	it('isAdmin parses PERGAMUM_ADMIN_EMAILS (unset, case-insensitive match, non-match)', () => {
+		const saved = process.env.PERGAMUM_ADMIN_EMAILS;
+		try {
+			delete process.env.PERGAMUM_ADMIN_EMAILS;
+			expect(isAdmin('admin@example.com')).toBe(false);
+			expect(isAdmin(null)).toBe(false);
+			expect(isAdmin(undefined)).toBe(false);
+
+			process.env.PERGAMUM_ADMIN_EMAILS = '  Admin@Example.COM , other@example.com';
+			expect(isAdmin('admin@example.com')).toBe(true);
+			expect(isAdmin('ADMIN@example.com')).toBe(true);
+			expect(isAdmin('admin@example.com ')).toBe(true);
+			expect(isAdmin('someone@example.com')).toBe(false);
+
+			process.env.PERGAMUM_ADMIN_EMAILS = '   ';
+			expect(isAdmin('admin@example.com')).toBe(false);
+		} finally {
+			if (saved === undefined) delete process.env.PERGAMUM_ADMIN_EMAILS;
+			else process.env.PERGAMUM_ADMIN_EMAILS = saved;
+		}
+	});
+
+	it('createInvite stores only the hash, never the plaintext token', async () => {
+		const { invite, token } = await createInvite(inviteLibraryId, INVITER_ID, {
+			email: 'Claimant@Example.Invalid',
+			role: 'editor'
+		});
+		expect(token).toMatch(/^[0-9a-f]{64}$/);
+		expect(invite).not.toHaveProperty('tokenHash');
+		expect(invite.email).toBe('claimant@example.invalid'); // stored lowercased
+		expect(invite.role).toBe('editor');
+		expect(invite.acceptedAt).toBeNull();
+		expect(invite.expiresAt.getTime()).toBeGreaterThan(Date.now()); // ~7 days out
+
+		const [row] = await db.select().from(libraryInvite).where(eq(libraryInvite.id, invite.id));
+		expect(row?.tokenHash).toBe(hashInviteToken(token));
+		expect(row?.tokenHash).not.toBe(token);
+		expect(row?.tokenHash).toHaveLength(64);
+
+		// Role defaults to viewer; listings never expose tokenHash.
+		const { invite: defaulted } = await createInvite(inviteLibraryId, INVITER_ID, {
+			email: 'default-role@example.invalid'
+		});
+		expect(defaulted.role).toBe('viewer');
+		const listed = await listInvites(inviteLibraryId);
+		expect(listed.length).toBeGreaterThanOrEqual(2);
+		expect(listed.every((entry) => !('tokenHash' in entry))).toBe(true);
+	});
+
+	it('claim by a different email does nothing', async () => {
+		await createInvite(inviteLibraryId, INVITER_ID, {
+			email: 'someone-else@example.invalid',
+			role: 'editor'
+		});
+		expect(await claimInvitesForUser(INVITEE_ID, INVITEE_EMAIL)).toBe(0);
+		const members = await db
+			.select()
+			.from(libraryMember)
+			.where(
+				and(eq(libraryMember.libraryId, inviteLibraryId), eq(libraryMember.userId, INVITEE_ID))
+			);
+		expect(members).toHaveLength(0);
+	});
+
+	it('an expired invite does not claim', async () => {
+		await db.insert(libraryInvite).values({
+			libraryId: inviteLibraryId,
+			email: INVITEE_EMAIL,
+			role: 'editor',
+			tokenHash: hashInviteToken(`expired-${Date.now()}`),
+			createdBy: INVITER_ID,
+			expiresAt: new Date(Date.now() - 60_000)
+		});
+		expect(await claimInvitesForUser(INVITEE_ID, INVITEE_EMAIL)).toBe(0);
+		const members = await db
+			.select()
+			.from(libraryMember)
+			.where(
+				and(eq(libraryMember.libraryId, inviteLibraryId), eq(libraryMember.userId, INVITEE_ID))
+			);
+		expect(members).toHaveLength(0);
+	});
+
+	it('claimInvitesForUser adds membership with the invited role and marks accepted', async () => {
+		const { invite } = await createInvite(inviteLibraryId, INVITER_ID, {
+			email: INVITEE_EMAIL,
+			role: 'editor'
+		});
+		expect(await claimInvitesForUser(INVITEE_ID, INVITEE_EMAIL)).toBe(1);
+
+		const members = await db
+			.select()
+			.from(libraryMember)
+			.where(
+				and(eq(libraryMember.libraryId, inviteLibraryId), eq(libraryMember.userId, INVITEE_ID))
+			);
+		expect(members).toHaveLength(1);
+		expect(members[0]?.role).toBe('editor');
+
+		const [accepted] = await db.select().from(libraryInvite).where(eq(libraryInvite.id, invite.id));
+		expect(accepted?.acceptedAt).not.toBeNull();
+
+		// The membership now resolves with the invited role.
+		const access = await resolveLibraryAccess({ id: INVITEE_ID }, inviteLibraryId);
+		expect(access.role).toBe('editor');
+	});
+
+	it('a second claim is idempotent — no duplicate membership', async () => {
+		expect(await claimInvitesForUser(INVITEE_ID, INVITEE_EMAIL)).toBe(0);
+		const members = await db
+			.select()
+			.from(libraryMember)
+			.where(
+				and(eq(libraryMember.libraryId, inviteLibraryId), eq(libraryMember.userId, INVITEE_ID))
+			);
+		expect(members).toHaveLength(1);
+	});
+
+	it('revokeInvite deletes only within the scoped library', async () => {
+		const { invite } = await createInvite(inviteLibraryId, INVITER_ID, {
+			email: 'revoke-me@example.invalid'
+		});
+		expect(await revokeInvite('00000000-0000-0000-0000-000000000000', invite.id)).toBe(false);
+		expect(await revokeInvite(inviteLibraryId, invite.id)).toBe(true);
+		expect(await revokeInvite(inviteLibraryId, invite.id)).toBe(false);
+		expect(await revokeInvite(inviteLibraryId, '00000000-0000-0000-0000-000000000000')).toBe(false);
 	});
 });
