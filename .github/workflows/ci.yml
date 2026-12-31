@@ -112,6 +112,7 @@ jobs:
       contents: write
       issues: write # @semantic-release/github success/fail steps
       pull-requests: write # touch PRs linked to the release
+      packages: write # push container images to GHCR
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,3 +131,39 @@ jobs:
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only runs when semantic-release cut a release this push (it tags
+      # HEAD); no-op otherwise. Master pushes :latest, alpha pushes
+      # :alpha; both always push the version tag.
+      - name: Log in to GHCR
+        if: success()
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push versioned container image
+        if: success()
+        env:
+          GH_REF: ${{ github.ref }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG=$(git tag --points-at HEAD | head -1)
+          if [ -z "$TAG" ]; then
+            echo "No release tag on HEAD — no container build."
+            exit 0
+          fi
+          VERSION=${TAG#v}
+          TAGS="ghcr.io/${GH_REPO}:${VERSION}"
+          case "$GH_REF" in
+            refs/heads/master) TAGS="$TAGS,ghcr.io/${GH_REPO}:latest" ;;
+            refs/heads/alpha) TAGS="$TAGS,ghcr.io/${GH_REPO}:alpha" ;;
+          esac
+          echo "Building ghcr.io/${GH_REPO} with tags: $TAGS"
+          ARGS=()
+          IFS=',' read -ra TAG_LIST <<< "$TAGS"
+          for t in "${TAG_LIST[@]}"; do ARGS+=(-t "$t"); done
+          docker buildx build --push \
+            --cache-from type=gha --cache-to type=gha,mode=max \
+            "${ARGS[@]}" .
