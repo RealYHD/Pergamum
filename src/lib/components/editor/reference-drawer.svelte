@@ -115,14 +115,13 @@
 			<SheetTitle>Edit reference</SheetTitle>
 			<Button
 				variant="ghost"
-				size="sm"
+				size="icon-sm"
 				data-testid="open-as-page"
 				aria-label="Open edit UI as a full page"
 				onclick={() =>
 					goto(`/references/${reference.id}${libraryId ? `?libraryId=${libraryId}` : ''}`)}
 			>
 				<Maximize2Icon />
-				Open as page
 			</Button>
 		</SheetHeader>
 
