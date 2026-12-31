@@ -58,8 +58,12 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	await page.getByTestId('search-input').fill('dna');
 	await expect(page.locator('[data-testid=reference-row]')).toHaveCount(1);
 
-	// (4) edit renamed title
-	await page.locator('[data-testid=reference-row] a').first().click();
+	// (4) citation key opens the edit drawer in place (no navigation)
+	await page.locator('[data-testid=reference-row] [data-testid=row-open]').first().click();
+	await expect(page.getByTestId('edit-drawer')).toBeVisible();
+	await expect(page).toHaveURL(/\/library/);
+	// "Open as page" is the escape hatch to the full-page editor
+	await page.getByTestId('open-as-page').click();
 	await expect(page).toHaveURL(/\/references\//);
 	await page.getByTestId('editor-title').fill('Renamed by E2E');
 	await page.getByTestId('editor-save').click();
@@ -68,9 +72,10 @@ test('pergamum phase 3 smoke', async ({ page }) => {
 	const renamedRow = page.locator('[data-testid=reference-row]').first();
 	await expect(renamedRow).toContainText('Renamed by E2E');
 
-	// (5) upload attachment in editor
-	await renamedRow.locator('a').first().click();
-	await expect(page).toHaveURL(/\/references\//);
+	// (5) upload attachment via the drawer opened from the citation key
+	await renamedRow.locator('[data-testid=row-open]').click();
+	await expect(page.getByTestId('edit-drawer')).toBeVisible();
+	await expect(page).toHaveURL(/\/library/);
 	await page.getByTestId('attachment-upload').setInputFiles({
 		name: 'test.pdf',
 		mimeType: 'application/pdf',

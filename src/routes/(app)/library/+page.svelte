@@ -94,7 +94,7 @@
 
 	async function openEditor(id: string) {
 		try {
-			editingRef = await api.getReference(id);
+			editingRef = await api.getReference(id, data.libraryId);
 			drawerOpen = true;
 		} catch (err) {
 			showError(err);
@@ -497,12 +497,18 @@
 					{#each references as r (r.id)}
 						<TableRow data-testid="reference-row" data-id={r.id}>
 							<TableCell>
-								<a
-									href={`/references/${r.id}`}
-									class="block truncate font-mono text-xs hover:underline"
+								<!-- Citation key opens the same edit drawer as the
+								     pencil button; the full page is reachable from
+								     inside the drawer ("Open as page"). -->
+								<button
+									type="button"
+									data-testid="row-open"
+									aria-label={`Open ${r.citationKey}`}
+									class="block truncate text-left font-mono text-xs hover:underline"
+									onclick={() => openEditor(r.id)}
 								>
 									{r.citationKey}
-								</a>
+								</button>
 							</TableCell>
 							<TableCell>
 								<div class="truncate" title={r.title ?? ''}>{r.title}</div>
@@ -521,8 +527,8 @@
 							</TableCell>
 							<TableCell>
 								<div class="flex gap-1">
-									<!-- Icon buttons only; the citation-key link above
-									     stays the first <a> in a row (e2e). -->
+									<!-- Icon buttons only; the citation-key button above
+									     opens the same drawer. -->
 									{#if !readOnly}
 										<Button
 											variant="ghost"
@@ -705,6 +711,7 @@
 					{tags}
 					{collections}
 					role={data.role}
+					libraryId={data.libraryId}
 					onMutated={refresh}
 				/>
 			{/key}

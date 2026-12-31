@@ -6,7 +6,9 @@
 		ReferenceSummary,
 		TagSummary
 	} from '#lib/api.js';
+	import { goto } from '$app/navigation';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
 	import {
 		Sheet,
 		SheetContent,
@@ -24,6 +26,7 @@
 		tags,
 		collections,
 		role = 'editor',
+		libraryId,
 		onMutated
 	}: {
 		open?: boolean;
@@ -32,6 +35,8 @@
 		collections: CollectionSummary[];
 		/** Library role; viewers get a read-only drawer (save/delete disabled). */
 		role?: 'owner' | 'editor' | 'viewer';
+		/** Library the reference belongs to; included in the "Open as page" URL. */
+		libraryId?: string;
 		/** Called after a successful save or delete so the list can refresh. */
 		onMutated?: () => void | Promise<void>;
 	} = $props();
@@ -106,8 +111,19 @@
 
 <Sheet bind:open>
 	<SheetContent data-testid="edit-drawer" class="gap-0 p-0">
-		<SheetHeader class="px-6 pt-6 pb-4">
+		<SheetHeader class="flex-row items-center justify-between px-6 pt-6 pb-4">
 			<SheetTitle>Edit reference</SheetTitle>
+			<Button
+				variant="ghost"
+				size="sm"
+				data-testid="open-as-page"
+				aria-label="Open edit UI as a full page"
+				onclick={() =>
+					goto(`/references/${reference.id}${libraryId ? `?libraryId=${libraryId}` : ''}`)}
+			>
+				<Maximize2Icon />
+				Open as page
+			</Button>
 		</SheetHeader>
 
 		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
