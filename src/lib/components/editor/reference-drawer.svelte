@@ -111,7 +111,7 @@
 
 <Sheet bind:open>
 	<SheetContent data-testid="edit-drawer" class="gap-0 p-0">
-		<SheetHeader class="flex-row items-center justify-between px-6 pt-6 pb-4">
+		<SheetHeader class="flex-row items-center justify-between px-6 pt-6 pr-12 pb-4">
 			<SheetTitle>Edit reference</SheetTitle>
 			<Button
 				variant="ghost"
